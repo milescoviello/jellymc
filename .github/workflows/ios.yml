@@ -28,16 +28,17 @@ jobs:
     build:
         # Xcode 27 (Apple silicon only) so the app fills the iPhone Duo's inner screen: built
         # with Xcode 26 it opens there in a phone-sized window with black bars.
-        runs-on: xcode-27
-        timeout-minutes: 40
+        runs-on: [self-hosted, jellymc-vm]
+        timeout-minutes: 50
 
         steps:
             - uses: actions/checkout@v5
 
+            # On his macOS build VM (self-hosted runner `jellymc-vm`), never GitHub's hosted runners
+            # (his order, 12-04). ~/src/build/xb27 is Xcode 26.5's tools with Xcode 27.2's SDKs.
             - name: Show toolchain
               run: |
-                  sudo xcode-select -s /Applications/Xcode_27.2.app
-                  xcodebuild -version
+                  ~/src/build/xb27 -version
                   swift --version
 
             # Pure logic, `swift test`, no simulator: the same tests Linux runs.
@@ -60,19 +61,20 @@ jobs:
                   plutil -replace GitCommit -string "$SHA" Jellymc-Info.plist
                   plutil -p Jellymc-Info.plist | grep -E "CFBundleShortVersionString|CFBundleVersion|GitCommit"
 
-            - name: Archive (ad-hoc signed)
+            # A target build with -sdk, as the Music app's on the VM: Xcode 26.5 there finds "Any
+            # iOS Device" usable only some of the time.
+            - name: Build the app (ad-hoc signed)
               run: |
-                  # Ad-hoc rather than unsigned: a binary with no
-                  # LC_CODE_SIGNATURE at all cannot be reliably re-signed later,
-                  # and iOS then refuses to launch it ("Bootstrap failed").
-                  xcodebuild \
+                  rm -rf "$RUNNER_TEMP/dst"
+                  ~/src/build/xb27 \
                     -project Jellymc.xcodeproj \
-                    -scheme Jellymc \
+                    -target Jellymc \
                     -configuration Release \
-                    -sdk iphoneos \
-                    -destination 'generic/platform=iOS' \
-                    -archivePath "$RUNNER_TEMP/Jellymc.xcarchive" \
-                    archive \
+                    -sdk iphoneos27.2 \
+                    SYMROOT="$HOME/src/build/jellymc-build" \
+                    OBJROOT="$HOME/src/build/jellymc-obj" \
+                    DSTROOT="$RUNNER_TEMP/dst" \
+                    install \
                     CODE_SIGNING_ALLOWED=YES \
                     AD_HOC_CODE_SIGNING_ALLOWED=YES \
                     CODE_SIGNING_REQUIRED=NO \
@@ -82,8 +84,9 @@ jobs:
 
             - name: Package .ipa
               run: |
-                  APP="$RUNNER_TEMP/Jellymc.xcarchive/Products/Applications/Jellymc.app"
+                  APP="$RUNNER_TEMP/dst/Applications/Jellymc.app"
                   test -d "$APP" || { echo "no .app produced"; exit 1; }
+                  rm -rf "$RUNNER_TEMP/Payload" "$RUNNER_TEMP/Jellymc-unsigned.ipa"
                   mkdir -p "$RUNNER_TEMP/Payload"
                   cp -R "$APP" "$RUNNER_TEMP/Payload/"
                   cd "$RUNNER_TEMP"
