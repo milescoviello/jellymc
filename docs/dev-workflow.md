@@ -4,7 +4,7 @@ It's the same loop as the Music app. **Linux is where code is written, built and
 
 ## Linux
 
-The toolchain is already on this machine:
+The Linux toolchain:
 
 - Swift 6.3.1 (swiftly)
 - gtk4 4.20 and libadwaita 1.8
@@ -51,7 +51,7 @@ swift test                  # Core tests (the same tests CI runs on macOS)
 
 ## Test server
 
-The real server (`.148`) has Jellyfin stopped on purpose. Development uses a throwaway local server instead:
+Development uses a throwaway local server rather than a real one:
 
 ```sh
 tools/testserver/make-media.sh   # FFmpeg-generated movies and a series (with ASS, SRT, chapters)

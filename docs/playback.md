@@ -1,6 +1,6 @@
 # Playback
 
-Playback is the product. This doc covers the path from "tap Play" to "the server knows where you stopped": AVPlayer on iOS, libmpv on Linux. Endpoint names were checked against the 12.2 OpenAPI spec.
+Playback is the product. This doc covers the path from "tap Play" to "the server knows where playback stopped": AVPlayer on iOS, libmpv on Linux. Endpoint names were checked against the 12.2 OpenAPI spec.
 
 ## End-to-end flow
 
@@ -55,7 +55,7 @@ protocol PlayerEngine: AnyObject {
 2. **Direct stream:** the server remuxes MKV to HLS fMP4 and may transcode only the audio (TrueHD/DTS → E-AC-3). This is cheap, and keeps Dolby Vision/HDR10, PiP and AirPlay.
 3. **Transcode:** only when the video itself can't be played, or when subtitles must be burned in (PGS, VobSub, or styled ASS when "keep ASS styling" is on).
 
-Text subtitles reach AVPlayer as WebVTT inside the HLS stream. When the server has a GPU (the .148 box has an RTX 4070 Ti), transcodes are cheap, but direct stream is preferred so the original video reaches the phone.
+Text subtitles reach AVPlayer as WebVTT inside the HLS stream. When the server has a GPU, transcodes are cheap, but direct stream is preferred so the original video reaches the phone.
 
 An mpv engine for iOS (MPVKit) is a later milestone, for direct play of MKV with styled ASS on the phone.
 
@@ -67,7 +67,7 @@ An mpv engine for iOS (MPVKit) is a later milestone, for direct play of MKV with
 | Video | h264, hevc, vp9, av1, mpeg2video, vc1, mpeg4, vp8 (VA-API for h264/hevc/vp9/av1 on Arrow Lake) | h264, hevc; DV profiles 5/8 through HLS fMP4 |
 | Audio | everything (decoded) | aac, ac3, eac3, alac, flac, mp3; TrueHD/DTS → server audio transcode |
 | Subtitles | all: Embed/External | srt, vtt, (plain ass) → Hls; pgssub/dvdsub/styled ass → Encode |
-| Transcoding target | HLS fMP4 HEVC/AAC (rarely used) | HLS fMP4: HEVC (all your Apple devices decode it in hardware), else H.264; AAC or E-AC-3 |
+| Transcoding target | HLS fMP4 HEVC/AAC (rarely used) | HLS fMP4: HEVC (current Apple devices decode it in hardware), else H.264; AAC or E-AC-3 |
 
 - **CodecProfiles** carry conditions on `VideoBitDepth`, `VideoRangeType`, `Width`/`Height` and `AudioChannels`.
 - **mpv declares every HDR range type**, because it tone-maps for free. That keeps the server from spending GPU on server-side tone-mapping.
@@ -138,3 +138,14 @@ The **stats overlay** (Diagnostics) shows the play method, `TranscodeReasons` (f
   - a three-episode series
 
   Each fixture is played on Linux, and on the iPhone for each play method.
+
+## Glossary
+
+- **Direct play:** the client plays the original file as-is.
+- **Direct stream:** the server remuxes into another container (for example MKV → HLS fMP4) or transcodes only the audio. The video isn't re-encoded, so it's cheap for the server.
+- **Transcode:** the server re-encodes the video. This is expensive and lowers quality, so we avoid it.
+- **Device profile:** the capability description the client sends to the server, which the server uses to choose among the three modes above.
+- **Ticks:** Jellyfin's time unit. 1 tick = 100 ns, so 10,000,000 ticks = 1 s.
+- **Media segments:** server-side ranges marking intros, outros, recaps, previews and commercials. They power the skip buttons.
+- **Trickplay:** thumbnail tiles shown while scrubbing.
+- **Sideloading:** installing a self-signed app outside the App Store. Here that's `xtool install` with a free Apple ID, re-run weekly.

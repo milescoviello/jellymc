@@ -1,14 +1,15 @@
 # Feature catalogue
 
-Every feature is tagged with the milestone that delivers it. Milestones are defined in [roadmap.md](roadmap.md).
+Every feature is tagged with the milestone that delivers it. Milestones are cumulative, and each leaves both apps usable; open work is tracked in the repository's issues.
 
-| Tag | Milestone |
+| Milestone | Outcome |
 |---|---|
-| **M1** | Watch |
-| **M2** | iPhone essentials + Linux integration |
-| **M3** | Polish ("1.0 for me") |
-| **M4** | Extras |
-| **M5** | Maybe |
+| **M0** Foundations | Repo layout, `Package.swift` (Linux app + macOS tests), the Xcode project, the CI workflow producing `latest`, a local test server, a Core client that logs in |
+| **M1** Watch | Home (Continue Watching, Next Up, Latest), libraries, details (movie/series/season/episode), search; playback with reporting, resume, track selection, segment skip, up next. AVPlayer on iOS, mpv on Linux. |
+| **M2** iPhone essentials + desktop integration | Downloads and offline (iOS), PiP and AirPlay polish, multiple server addresses, MPRIS and the screen-saver inhibit on Linux, trickplay, roaming settings, Diagnostics |
+| **M3** Polish | Performance, iPad layouts, keyboard shortcuts, the papercuts |
+| **M4** Extras | Remote control and hand-off, SyncPlay, admin views; Seerr if used |
+| **M5** Maybe | MPVKit engine on iOS, mpv HDR window on Linux, widgets (paid account) |
 
 The **Where** column says which platform gets the feature: Both, iOS (iPhone/iPad), or Linux. API references are 12.2 routes.
 
@@ -19,11 +20,11 @@ The **Where** column says which platform gets the feature: Both, iOS (iPhone/iPa
 | Add server by URL, with `/System/Info/Public` check | M1 | Both | Friendly errors for "not Jellyfin", "too old", TLS |
 | Username/password login | M1 | Both | Token in the Keychain, or a private file on Linux |
 | Multiple addresses per server (LAN + remote) with auto-switching on network change | M2 | Both | Matters most on the iPhone |
-| Reverse-proxy base path, custom headers, your own CA | M2 | Both | Only if your setup needs them |
+| Reverse-proxy base path, custom headers, a private CA | M2 | Both | Only for setups that need them |
 | Approve another device's Quick Connect code from the app | M4 | Both | `POST /QuickConnect/Authorize`, handy for signing in TV apps |
 | Quick Connect login (code shown on this device) | M5 | Both | Rarely needed for one user |
 | Multi-server / multi-user switching UI | M5 | Both | The data model already supports it |
-| LAN discovery | — | — | Needs the iOS multicast entitlement (not on a free Apple ID), and you know your URL |
+| LAN discovery | — | — | Needs the iOS multicast entitlement (not on a free Apple ID), and the URL is known |
 
 ## 2. Home and discovery
 
@@ -62,7 +63,7 @@ The **Where** column says which platform gets the feature: Both, iOS (iPhone/iPa
 | Feature | Tag | Where | Notes |
 |---|---|---|---|
 | Detail page: backdrop, logo, overview, ratings, genres, runtime, ends-at time | M1 | Both | |
-| Media info: versions, tracks, codecs, bitrate, HDR type, and **which engine will play it and how** | M1 | Both | Shows the engine rule's decision before you press play |
+| Media info: versions, tracks, codecs, bitrate, HDR type, and **which engine will play it and how** | M1 | Both | Shows the engine rule's decision before play |
 | Pick version, audio track and subtitle track before playing | M1 | Both | |
 | Resume or start over | M1 | Both | |
 | Cast & crew | M1 | Both | |
@@ -72,7 +73,7 @@ The **Where** column says which platform gets the feature: Both, iOS (iPhone/iPa
 | Add to playlist or collection | M2 | Both | |
 | Download with a quality picker | M2 | Both | Mainly iOS |
 | Share a deep link (`jellymc://item/{itemId}`) | M3 | Both | E.g. send from Linux to the phone through KDE Connect |
-| Admin: refresh metadata, identify, edit images and metadata | M4 | Both | You're the admin. `/Items/RemoteSearch/*` |
+| Admin: refresh metadata, identify, edit images and metadata | M4 | Both | For server admins. `/Items/RemoteSearch/*` |
 
 ## 5. Search
 
@@ -109,7 +110,7 @@ The **Where** column says which platform gets the feature: Both, iOS (iPhone/iPa
 | Video queue: play series from here, playlists, shuffle | M1 | Both | |
 | HDR tone-mapping in mpv | M1 | Both | |
 | Real HDR / Dolby Vision through AVPlayer | M2 | iOS | |
-| Real HDR through the mpv HDR window on Plasma | M2 | Linux | Your panel and Plasma HDR mode |
+| Real HDR through the mpv HDR window on Plasma | M2 | Linux | An HDR panel and Plasma HDR mode |
 | Picture-in-picture, including auto-PiP when leaving the app | M2 | iOS (AVPlayer) | |
 | Always-on-top mini-player window | M2 | Linux | |
 | AirPlay to Apple TV or AirPlay TVs | M2 | iOS | |
@@ -119,7 +120,7 @@ The **Where** column says which platform gets the feature: Both, iOS (iPhone/iPa
 | Screenshot to file | M3 | Linux | |
 | Custom `mpv.conf` passthrough | M3 | Linux | For power tweaks (shaders, scalers) |
 | Cinema mode (trailers before the feature) | M4 | Both | `/Items/{id}/Intros` |
-| HDMI audio passthrough | M4 | Linux | Only if you connect a receiver |
+| HDMI audio passthrough | M4 | Linux | Only with a receiver connected |
 | mpv PiP on iOS (sample-buffer layer bridge) | M5 | iOS | Swift-heavy; only if mpv-only titles in PiP matter |
 
 ## 7. Offline and downloads
@@ -143,9 +144,9 @@ The **Where** column says which platform gets the feature: Both, iOS (iPhone/iPa
 | Use the iPhone as a remote for the Linux app or other sessions | M4 | iOS | `/Sessions/{id}/Playing`, `/Command` |
 | Hand-off: "continue on Linux" / "continue on phone" at the current position | M4 | Both | Built on the remote-control commands |
 | SyncPlay: watch in sync with friends | M4 | Both | 22 `/SyncPlay/*` routes + WebSocket; time sync via `/GetUtcTime` |
-| Chromecast | M5 | iOS | Only if you own a Chromecast |
+| Chromecast | M5 | iOS | Only with a Chromecast |
 
-## 9. Light admin (you're the admin)
+## 9. Light admin
 
 | Feature | Tag | Where | Notes |
 |---|---|---|---|
@@ -162,7 +163,7 @@ The **Where** column says which platform gets the feature: Both, iOS (iPhone/iPa
 | Feature | Tag | Where | Notes |
 |---|---|---|---|
 | Intro Skipper (or any media-segment plugin) | M1 | Both | Generic through media segments |
-| Seerr: discover and request | M4 | Both | Only if you run Seerr |
+| Seerr: discover and request | M4 | Both | Only with Seerr running |
 
 ## 11. Platform polish
 

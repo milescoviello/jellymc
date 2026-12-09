@@ -98,7 +98,7 @@ struct JSONCodingTests {
 
 struct ClientTests {
     @Test func guessesWhatATypedAddressMeans() {
-        #expect(JellyfinClient.candidates(for: "192.168.1.148").map(\.absoluteString) == ["http://192.168.1.148:8096", "https://192.168.1.148"])
+        #expect(JellyfinClient.candidates(for: "192.168.1.20").map(\.absoluteString) == ["http://192.168.1.20:8096", "https://192.168.1.20"])
         #expect(JellyfinClient.candidates(for: "jelly.example.com").map(\.absoluteString) == ["https://jelly.example.com", "http://jelly.example.com:8096"])
         #expect(JellyfinClient.candidates(for: "nas:8920").map(\.absoluteString) == ["http://nas:8920", "https://nas:8920"])
         #expect(JellyfinClient.candidates(for: "https://jelly.example.com/jellyfin/").map(\.absoluteString) == ["https://jelly.example.com/jellyfin"])
@@ -139,7 +139,7 @@ struct ClientTests {
     }
 
     @Test func localAddressesAreHome() {
-        #expect(AppState.isLocal(host: "192.168.1.148"))
+        #expect(AppState.isLocal(host: "192.168.1.20"))
         #expect(AppState.isLocal(host: "10.0.0.2"))
         #expect(AppState.isLocal(host: "172.20.1.1"))
         #expect(AppState.isLocal(host: "nas"))
