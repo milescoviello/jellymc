@@ -18,7 +18,7 @@ There are no third-party Swift packages on iOS. On Linux, everything comes from 
 
 ## Why
 
-- **It's the pattern you already ship.** The Music app is native SwiftUI with no Mac anywhere in the loop. GitHub Actions compiles it, `xtool` installs it, and its Linux build shares the same Core (238 tests passing on Linux). Following the same layout keeps jellymc familiar, and Linux pieces can be copied across: the GTK wrapper, the libsecret Keychain, MPRIS, the GIO network monitor.
+- **It's a proven pattern.** The Music app is native SwiftUI with no Mac anywhere in the loop. GitHub Actions compiles it, `xtool` installs it, and its Linux build shares the same Core (238 tests passing on Linux). Following the same layout keeps jellymc familiar, and Linux pieces can be copied across: the GTK wrapper, the libsecret Keychain, MPRIS, the GIO network monitor.
 - **Native iOS feel.** The system provides scrolling, swipe-back and the tab bar. `AVPlayerViewController` gives PiP (including auto-PiP when leaving the app), AirPlay, Dolby Vision on the OLED display, and the lock screen, with no plugin risk.
 - **The core is tested locally.** Swift 6.3.1 (installed with swiftly) builds and tests the shared Core on Linux, so most bugs are caught before a CI run. CI only has to confirm that the iOS-specific Swift compiles.
 - **mpv on the desktop** handles everything in the library at full fidelity. That makes Linux the "plays everything directly" client, while the iPhone leans on the server for the long tail.
@@ -33,7 +33,7 @@ There are no third-party Swift packages on iOS. On Linux, everything comes from 
 
 | Option | Why not |
 |---|---|
-| Flutter (the previous plan) | One UI codebase, but a non-native iOS feel, plugin risk around media (media_kit, AVPlayer PiP plugins), and it ignores a native workflow you've already proven |
+| Flutter (the previous plan) | One UI codebase, but a non-native iOS feel, plugin risk around media (media_kit, AVPlayer PiP plugins), and it ignores a native workflow already proven in the Music app |
 | React Native / Expo | No Linux |
 | Tauri / Electron | WebView codec limits on iOS; a web UI where the Music app deliberately has none |
 | Qt/QML + MpvQt on Linux | Excellent on Plasma, but in C++/QML it can't share the Swift core |
@@ -48,4 +48,4 @@ There are no third-party Swift packages on iOS. On Linux, everything comes from 
 
 ## Licensing
 
-There are no constraints for a personal, sideloaded build. Code can be borrowed freely from your own Music app and from GPL projects.
+There are no constraints for a personal, sideloaded build. Code can be borrowed freely from the Music app and from GPL projects.
