@@ -38,3 +38,5 @@ Or let plugging the phone in do it: `tools/phone/install.sh` starts a watcher (a
 ## Developing
 
 See [docs/dev-workflow.md](docs/dev-workflow.md): `tools/swiftw build|test` on Linux, a throwaway Jellyfin test server with generated media (`tools/testserver`), and `tools/vm` for driving a test desktop VM. Design notes are in [docs/](docs/): architecture, playback, features, tech stack and the client landscape.
+
+More projects: [milescoviello.com](https://milescoviello.com)
