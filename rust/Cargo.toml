@@ -1,0 +1,23 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/jellymc-core",
+    "crates/jellymc-mpv",
+    "crates/jellymc-ffi",
+    "crates/uniffi-bindgen",
+    "apps/jellymc-linux",
+]
+
+[workspace.lints.clippy]
+needless_range_loop = "allow"
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "MIT"
+publish = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+debug = "line-tables-only"

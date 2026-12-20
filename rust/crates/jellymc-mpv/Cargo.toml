@@ -1,0 +1,10 @@
+[package]
+name = "jellymc-mpv"
+description = "libmpv rendering for the Linux app"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

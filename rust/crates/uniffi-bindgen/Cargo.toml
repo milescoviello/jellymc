@@ -1,0 +1,13 @@
+[package]
+name = "uniffi-bindgen"
+description = "Generates Swift bindings from a built jellymc-ffi library"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+uniffi = { version = "0.33", features = ["cli"] }
+
+[lints]
+workspace = true
