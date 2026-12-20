@@ -6,7 +6,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::json::{self, date_option};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase")]
 pub struct PublicSystemInfo {
     pub server_name: Option<String>,
     pub version: Option<String>,
@@ -16,7 +16,7 @@ pub struct PublicSystemInfo {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase")]
 pub struct UserPolicy {
     pub is_administrator: Option<bool>,
     pub enable_media_playback: Option<bool>,
@@ -25,7 +25,7 @@ pub struct UserPolicy {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase")]
 pub struct UserConfiguration {
     pub latest_items_excludes: Option<Vec<String>>,
     pub my_media_excludes: Option<Vec<String>>,
@@ -34,7 +34,7 @@ pub struct UserConfiguration {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase")]
 pub struct User {
     pub id: String,
     pub name: Option<String>,
@@ -45,7 +45,7 @@ pub struct User {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase")]
 pub struct AuthenticationResult {
     pub user: User,
     pub access_token: String,
@@ -124,13 +124,13 @@ impl<'de> Deserialize<'de> for ItemKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase")]
 pub struct UserItemData {
     pub playback_position_ticks: Option<i64>,
     pub play_count: Option<i64>,
     pub is_favorite: Option<bool>,
     pub played: Option<bool>,
-    #[serde(with = "date_option")]
+    #[serde(default, with = "date_option")]
     pub last_played_date: Option<DateTime<Utc>>,
     pub played_percentage: Option<f64>,
     pub unplayed_item_count: Option<i64>,
@@ -152,14 +152,14 @@ impl UserItemData {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase")]
 pub struct NameIdPair {
     pub name: Option<String>,
     pub id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase")]
 pub struct Person {
     pub id: String,
     pub name: Option<String>,
@@ -170,7 +170,7 @@ pub struct Person {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase")]
 pub struct Chapter {
     pub start_position_ticks: i64,
     pub name: Option<String>,
@@ -178,7 +178,7 @@ pub struct Chapter {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase")]
 pub struct TrickplayInfo {
     pub width: i64,
     pub height: i64,
@@ -190,7 +190,7 @@ pub struct TrickplayInfo {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase")]
 pub struct RemoteSession {
     pub id: String,
     pub device_name: Option<String>,
@@ -198,12 +198,12 @@ pub struct RemoteSession {
     pub client: Option<String>,
     pub supports_remote_control: Option<bool>,
     pub playable_media_types: Option<Vec<String>>,
-    #[serde(with = "date_option")]
+    #[serde(default, with = "date_option")]
     pub last_activity_date: Option<DateTime<Utc>>,
     pub user_id: Option<String>,
     pub now_playing_item: Option<BaseItem>,
     pub play_state: Option<RemotePlayState>,
-    #[serde(with = "date_option")]
+    #[serde(default, with = "date_option")]
     pub last_playback_check_in: Option<DateTime<Utc>>,
 }
 
@@ -219,7 +219,7 @@ impl RemoteSession {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase")]
 pub struct RemotePlayState {
     pub position_ticks: Option<i64>,
     pub is_paused: Option<bool>,
@@ -227,7 +227,7 @@ pub struct RemotePlayState {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase")]
 pub struct LibraryFilters {
     pub genres: Option<Vec<String>>,
     pub official_ratings: Option<Vec<String>>,
@@ -251,7 +251,7 @@ impl LibraryFilters {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase")]
 pub struct Recommendation {
     pub items: Option<Vec<BaseItem>>,
     pub recommendation_type: Option<String>,
@@ -282,7 +282,7 @@ impl Recommendation {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase")]
 pub struct ExternalUrl {
     pub name: Option<String>,
     pub url: Option<String>,
@@ -342,7 +342,7 @@ impl<'de> Deserialize<'de> for MediaStreamKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase")]
 pub struct MediaStream {
     #[serde(rename = "Type")]
     pub kind: MediaStreamKind,
@@ -399,7 +399,7 @@ impl MediaStream {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase")]
 pub struct MediaSource {
     pub id: String,
     pub name: Option<String>,
@@ -453,7 +453,7 @@ impl MediaSource {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase")]
 pub struct BaseItem {
     pub id: String,
     pub name: Option<String>,
@@ -466,9 +466,9 @@ pub struct BaseItem {
     pub overview: Option<String>,
     pub taglines: Option<Vec<String>>,
     pub production_year: Option<i64>,
-    #[serde(with = "date_option")]
+    #[serde(default, with = "date_option")]
     pub premiere_date: Option<DateTime<Utc>>,
-    #[serde(with = "date_option")]
+    #[serde(default, with = "date_option")]
     pub end_date: Option<DateTime<Utc>>,
     pub status: Option<String>,
     pub official_rating: Option<String>,
@@ -609,6 +609,17 @@ pub enum MediaSegmentKind {
 }
 
 impl MediaSegmentKind {
+    pub fn from_name(raw: &str) -> Self {
+        match raw {
+            "Intro" => Self::Intro,
+            "Outro" => Self::Outro,
+            "Recap" => Self::Recap,
+            "Preview" => Self::Preview,
+            "Commercial" => Self::Commercial,
+            _ => Self::Unknown,
+        }
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Intro => "Intro",
@@ -647,19 +658,12 @@ impl<'de> Deserialize<'de> for MediaSegmentKind {
         D: Deserializer<'de>,
     {
         let raw = String::deserialize(deserializer)?;
-        Ok(match raw.as_str() {
-            "Intro" => Self::Intro,
-            "Outro" => Self::Outro,
-            "Recap" => Self::Recap,
-            "Preview" => Self::Preview,
-            "Commercial" => Self::Commercial,
-            _ => Self::Unknown,
-        })
+        Ok(Self::from_name(&raw))
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase")]
 pub struct MediaSegment {
     pub id: Option<String>,
     pub item_id: Option<String>,

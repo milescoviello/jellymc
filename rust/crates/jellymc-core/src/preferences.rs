@@ -50,6 +50,23 @@ pub enum SegmentAction {
 }
 
 impl SegmentAction {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Ask => "ask",
+            Self::Skip => "skip",
+            Self::Ignore => "ignore",
+        }
+    }
+
+    pub fn from_name(raw: &str) -> Option<Self> {
+        match raw {
+            "ask" => Some(Self::Ask),
+            "skip" => Some(Self::Skip),
+            "ignore" => Some(Self::Ignore),
+            _ => None,
+        }
+    }
+
     pub fn title(self) -> &'static str {
         match self {
             Self::Ask => "Show Skip Button",
@@ -151,12 +168,43 @@ impl<'de> Deserialize<'de> for SubtitleMode {
     }
 }
 
-fn lenient_segment_actions<'de, D>(deserializer: D) -> Result<BTreeMap<MediaSegmentKind, SegmentAction>, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    let value = serde_json::Value::deserialize(deserializer)?;
-    Ok(serde_json::from_value(value).unwrap_or_default())
+mod segment_actions {
+    use std::collections::BTreeMap;
+
+    use serde::ser::SerializeSeq;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    use super::SegmentAction;
+    use crate::models::MediaSegmentKind;
+
+    pub fn serialize<S>(value: &BTreeMap<MediaSegmentKind, SegmentAction>, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let mut sequence = serializer.serialize_seq(Some(value.len() * 2))?;
+        for (kind, action) in value {
+            sequence.serialize_element(kind.as_str())?;
+            sequence.serialize_element(action.as_str())?;
+        }
+        sequence.end()
+    }
+
+    pub fn deserialize<'de, D>(deserializer: D) -> Result<BTreeMap<MediaSegmentKind, SegmentAction>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let values = Option::<Vec<String>>::deserialize(deserializer)?.unwrap_or_default();
+        if values.len() % 2 != 0 {
+            return Err(serde::de::Error::custom("segment actions must be key/value pairs"));
+        }
+        let mut result = BTreeMap::new();
+        for pair in values.as_chunks::<2>().0 {
+            let action = SegmentAction::from_name(&pair[1])
+                .ok_or_else(|| serde::de::Error::custom(format!("unknown segment action: {}", pair[1])))?;
+            result.insert(MediaSegmentKind::from_name(&pair[0]), action);
+        }
+        Ok(result)
+    }
 }
 
 fn lenient_subtitle_mode<'de, D>(deserializer: D) -> Result<SubtitleMode, D::Error>
@@ -192,7 +240,7 @@ where
 pub struct Preferences {
     pub local_playback: PlaybackPreferences,
     pub remote_playback: PlaybackPreferences,
-    #[serde(default, deserialize_with = "lenient_segment_actions")]
+    #[serde(default, with = "segment_actions")]
     pub segment_actions: BTreeMap<MediaSegmentKind, SegmentAction>,
     pub autoplay_next: bool,
     pub preferred_audio_language: Option<String>,
@@ -222,8 +270,9 @@ impl Default for Preferences {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+#[serde(default, rename_all = "PascalCase")]
 pub struct Shared {
+    #[serde(default, with = "segment_actions")]
     pub segment_actions: BTreeMap<MediaSegmentKind, SegmentAction>,
     pub autoplay_next: bool,
     pub preferred_audio_language: Option<String>,

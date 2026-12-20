@@ -1,7 +1,6 @@
 use std::fs;
 use std::io;
 use std::path::Path;
-use std::process::Command;
 
 use uuid::Uuid;
 
@@ -16,10 +15,11 @@ pub struct DeviceInfo {
 }
 
 impl DeviceInfo {
+    #[cfg(target_os = "linux")]
     pub fn load(paths: &Paths) -> io::Result<Self> {
         Self::load_with_metadata(
             paths,
-            host_name(),
+            host_name()?,
             env!("CARGO_PKG_VERSION"),
             format!("0 ({})", option_env!("GIT_COMMIT").unwrap_or("local")),
         )
@@ -52,17 +52,15 @@ pub fn device_id(path: &Path) -> io::Result<String> {
     Ok(made)
 }
 
-fn host_name() -> String {
-    let from_environment = std::env::var("HOSTNAME").ok();
-    let from_command = Command::new("hostname")
-        .output()
-        .ok()
-        .and_then(|output| String::from_utf8(output.stdout).ok())
-        .map(|name| name.trim().to_string());
-    from_environment
-        .or(from_command)
-        .filter(|name| !name.is_empty() && name != "localhost")
-        .unwrap_or_else(|| "Linux".into())
+#[cfg(target_os = "linux")]
+fn host_name() -> io::Result<String> {
+    let name = fs::read_to_string("/proc/sys/kernel/hostname")?;
+    let name = name.trim();
+    if name.is_empty() || name == "localhost" {
+        Ok("Linux".into())
+    } else {
+        Ok(name.to_string())
+    }
 }
 
 #[cfg(test)]

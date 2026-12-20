@@ -16,9 +16,7 @@ impl Paths {
     }
 
     pub fn from_env() -> io::Result<Self> {
-        let home = std::env::var_os("HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from("/"));
+        let home = home_directory_from(std::env::var_os("HOME"))?;
         let data = std::env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
             .unwrap_or_else(|| home.join(".local/share"));
@@ -48,6 +46,11 @@ impl Paths {
     }
 }
 
+fn home_directory_from(home: Option<std::ffi::OsString>) -> io::Result<PathBuf> {
+    home.map(PathBuf::from)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "HOME is not set"))
+}
+
 pub(crate) fn write_atomic(path: &Path, data: &[u8]) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
@@ -75,5 +78,14 @@ mod tests {
         assert_eq!(paths.preferences_file(), paths.root.join("preferences.json"));
         write_atomic(&paths.root.join("device-id"), b"device-1").unwrap();
         assert_eq!(fs::read(paths.root.join("device-id")).unwrap(), b"device-1");
+    }
+
+    #[test]
+    fn missing_home_is_an_error() {
+        assert!(home_directory_from(None).is_err());
+        assert_eq!(
+            home_directory_from(Some(std::ffi::OsString::from("/tmp/home"))).unwrap(),
+            PathBuf::from("/tmp/home")
+        );
     }
 }

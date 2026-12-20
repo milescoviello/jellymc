@@ -60,15 +60,20 @@ impl PlaybackPlan {
 #[serde(default, rename_all = "PascalCase")]
 pub struct PlaybackReport {
     pub item_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub media_source_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub play_session_id: Option<String>,
     pub position_ticks: i64,
     pub is_paused: bool,
     pub is_muted: bool,
     pub can_seek: bool,
     pub play_method: PlayMethod,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub audio_stream_index: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub subtitle_stream_index: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub playback_rate: Option<f64>,
     pub repeat_mode: String,
     pub playback_order: String,
