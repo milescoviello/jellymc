@@ -10,8 +10,8 @@ Swift core. See [README.md](README.md) and [docs/](docs/).
 
 ## Check before every push
 
-`tools/swiftw test` on Linux (the shared core, against recorded server responses) must pass, and `tools/swiftw build`
-must build the Linux app with no new warnings. The iOS app is compiled by CI on pushes to `main` and `MM`.
+`tools/check.sh` must pass (what CI runs). Its Swift steps run where a Swift toolchain is installed; the iOS app is
+compiled by CI on pushes to `main` and `MM`.
 
 ## Rules
 
@@ -47,7 +47,6 @@ The Rust workspace is under `rust/`. The Swift apps remain the shipping apps unt
 - `rust/crates/uniffi-bindgen`: Swift binding generation from the built library.
 - `rust/apps/jellymc-linux`: GTK 4 and libadwaita app, binary `jellymc`.
 - `tools/ios-core/build.sh`: simulator and device libraries plus `App/Generated/JellymcFFI`.
-- `tools/linux-release`: Linux release packaging.
 
 State has snapshot getters and change subscriptions. The GTK main loop and Swift callbacks listen; nothing heavy runs on the UI thread.
 

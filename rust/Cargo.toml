@@ -11,9 +11,6 @@ members = [
 [workspace.lints.clippy]
 needless_range_loop = "allow"
 
-[workspace.lints.cargo]
-unused_dependencies = "allow"
-
 [workspace.package]
 edition = "2024"
 version = "0.1.0"

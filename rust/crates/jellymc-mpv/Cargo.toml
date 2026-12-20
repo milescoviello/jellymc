@@ -6,8 +6,5 @@ version.workspace = true
 license.workspace = true
 publish.workspace = true
 
-[dependencies]
-libmpv2 = { version = "7.0.1", features = ["render"] }
-
 [lints]
 workspace = true

@@ -25,8 +25,8 @@ build_target() {
 
 case " $TARGETS " in
     *" sim "*)
-        BINDGEN_EXTRA_CLANG_ARGS="--target=arm64-apple-ios-simulator" build_target aarch64-apple-ios-sim
-        BINDGEN_EXTRA_CLANG_ARGS="--target=x86_64-apple-ios-simulator" build_target x86_64-apple-ios
+        build_target aarch64-apple-ios-sim
+        build_target x86_64-apple-ios
         mkdir -p "$REPO/rust/ios/libs/sim"
         lipo -create \
             "$TARGET_DIR/aarch64-apple-ios-sim/$PROFILE/libjellymc_ffi.a" \
@@ -37,14 +37,14 @@ case " $TARGETS " in
 esac
 case " $TARGETS " in
     *" sim-x86 "*)
-        BINDGEN_EXTRA_CLANG_ARGS="--target=x86_64-apple-ios-simulator" build_target x86_64-apple-ios
+        build_target x86_64-apple-ios
         mkdir -p "$REPO/rust/ios/libs/sim"
         put "$TARGET_DIR/x86_64-apple-ios/$PROFILE/libjellymc_ffi.a" "$REPO/rust/ios/libs/sim/libjellymc_ffi.a"
         ;;
 esac
 case " $TARGETS " in
     *" sim-arm "*)
-        BINDGEN_EXTRA_CLANG_ARGS="--target=arm64-apple-ios-simulator" build_target aarch64-apple-ios-sim
+        build_target aarch64-apple-ios-sim
         mkdir -p "$REPO/rust/ios/libs/sim"
         put "$TARGET_DIR/aarch64-apple-ios-sim/$PROFILE/libjellymc_ffi.a" "$REPO/rust/ios/libs/sim/libjellymc_ffi.a"
         ;;

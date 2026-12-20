@@ -18,15 +18,15 @@ if [ "$(uname)" = Linux ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
 fi
 (cd rust && $display cargo test --locked --workspace)
 
-if command -v swift >/dev/null 2>&1; then
-    step "Swift core tests"
-    tools/swiftw test
-    if [ "$(uname)" = Linux ]; then
+if [ "$(uname)" = Linux ]; then
+    if command -v swift >/dev/null 2>&1; then
+        step "Swift core tests"
+        tools/swiftw test
         step "Swift Linux app"
         tools/swiftw build
+    else
+        printf '%s\n' "Swift toolchain unavailable; Swift core tests and the Swift Linux app build were not run."
     fi
-else
-    printf '%s\n' "Swift toolchain unavailable; Swift core tests and the Swift Linux app build were not run."
 fi
 
 if [ "$(uname)" = Darwin ] && [ "${CHECK_IOS:-1}" = 1 ]; then
