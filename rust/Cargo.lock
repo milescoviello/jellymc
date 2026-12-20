@@ -291,17 +291,12 @@ version = "0.1.0"
 name = "jellymc-ffi"
 version = "0.1.0"
 dependencies = [
- "jellymc-core",
  "uniffi",
 ]
 
 [[package]]
 name = "jellymc-linux"
 version = "0.1.0"
-dependencies = [
- "jellymc-core",
- "jellymc-mpv",
-]
 
 [[package]]
 name = "jellymc-mpv"
