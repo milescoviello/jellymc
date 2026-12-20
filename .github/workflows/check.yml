@@ -1,0 +1,45 @@
+name: Check
+
+on:
+    pull_request:
+    push:
+        branches: [main, MM]
+
+permissions:
+    contents: read
+
+concurrency:
+    group: check-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    rust:
+        runs-on: ubuntu-latest
+        container: ubuntu:26.04
+        timeout-minutes: 60
+
+        steps:
+            - name: Build tools and libraries
+              run: |
+                  apt-get update -qq
+                  apt-get install -y -qq --no-install-recommends ca-certificates curl git build-essential clang \
+                    pkg-config dbus libgtk-4-dev libadwaita-1-dev libmpv-dev xvfb xauth >/dev/null
+
+            - uses: actions/checkout@v5
+
+            - name: Rust
+              run: |
+                  curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --component rustfmt,clippy
+                  echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+            - uses: actions/cache@v4
+              with:
+                  path: |
+                      ~/.cargo/registry
+                      ~/.cargo/git
+                      rust/target
+                  key: rust-${{ hashFiles('rust/Cargo.lock') }}
+                  restore-keys: rust-
+
+            - name: Check
+              run: dbus-run-session -- sh tools/check.sh

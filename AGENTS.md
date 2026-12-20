@@ -36,3 +36,26 @@ must build the Linux app with no new warnings. The iOS app is compiled by CI on 
 - Merge your own PR once the checks pass and the diff review is clean.
 - Docs change in the same commit as the code. Few, short markdown files; notes and logs go in the PR or issue.
 - Author `milescoviello`. No emojis.
+
+## Rust port
+
+The Rust workspace is under `rust/`. The Swift apps remain the shipping apps until the switch.
+
+- `rust/crates/jellymc-core`: shared models, client, playback, realtime, downloads and stores; no UI types.
+- `rust/crates/jellymc-mpv`: libmpv and render API for the Linux app; Linux only.
+- `rust/crates/jellymc-ffi`: UniFFI exports and platform callback traits for Swift.
+- `rust/crates/uniffi-bindgen`: Swift binding generation from the built library.
+- `rust/apps/jellymc-linux`: GTK 4 and libadwaita app, binary `jellymc`.
+- `tools/ios-core/build.sh`: simulator and device libraries plus `App/Generated/JellymcFFI`.
+- `tools/linux-release`: Linux release packaging.
+
+State has snapshot getters and change subscriptions. The GTK main loop and Swift callbacks listen; nothing heavy runs on the UI thread.
+
+## Rust port rules
+
+1. **Same behaviour.** Port each Swift file faithfully with its tests. All 79 `CoreTests` and 5 `LiveServerTests` against `tools/testserver` have Rust counterparts, plus tests where Swift had none.
+2. **Same data on disk.** Read the existing Jellyfin PascalCase and Swift-default JSON encodings exactly, including dates. Preserve the existing application support, cache, configuration, download, outbox and Keychain locations on both platforms. Test stores with synthetic fixtures.
+3. **No UI types in core.** Platform services are traits with one implementation per platform.
+4. **Core cross-compiles to iOS.** Use rustls and keep Linux-only crates outside `jellymc-mpv` and the Linux app.
+5. **Public repo.** No personal names, private hosts, IPs or tokens. Use the documented example addresses and the test server; use invented library titles in fixtures, tests and commit messages.
+6. **Faster and lighter.** Measure the Swift baseline on the same machine, then match or beat cold start, first LAN direct-play frame, 60 fps image grids, idle CPU and RSS.
