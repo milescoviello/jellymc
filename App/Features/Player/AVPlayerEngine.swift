@@ -1,17 +1,6 @@
 import AVFoundation
 import Observation
 
-/// AVPlayer as a `PlayerEngine`: the iPhone's player.
-///
-/// It plays what the device profile let the server send — MP4 as it is, everything else
-/// as HLS — so Picture in Picture, AirPlay, Dolby Vision and the lock screen are the
-/// system's own. Subtitles sent beside the file (a direct-played film's SRT) are drawn by
-/// the app, since AVPlayer cannot load a sidecar; subtitles inside an HLS stream are
-/// AVPlayer's.
-///
-/// Status is polled on the main actor rather than observed with KVO, which would arrive
-/// on AVFoundation's queues and need an unsafe hop under strict concurrency — the Music
-/// app's reasoning, kept.
 @MainActor
 @Observable
 final class AVPlayerEngine: PlayerEngine {
@@ -19,26 +8,26 @@ final class AVPlayerEngine: PlayerEngine {
     @ObservationIgnored var onEvent: (@MainActor (PlayerEvent) -> Void)?
     @ObservationIgnored let player = AVPlayer()
 
-    /// The sidecar subtitle on screen now, drawn over the video by the player view.
     private(set) var caption: String?
 
     @ObservationIgnored private var plan: PlaybackPlan?
     @ObservationIgnored private var captions: Captions?
     @ObservationIgnored private var captionTask: Task<Void, Never>?
     @ObservationIgnored private var pendingStart: Double?
-    @ObservationIgnored private var pendingLegible: MediaStream?
+    @ObservationIgnored private var legibleStream: MediaStream?
+    @ObservationIgnored private var legibleApplied = false
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var endObserver: NSObjectProtocol?
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var lastStatus: AVPlayer.TimeControlStatus?
     @ObservationIgnored private var reportedFailure = false
-    /// For the log: whether this item has played yet, and when a stall after that began.
     @ObservationIgnored private var hasPlayed = false
     @ObservationIgnored private var stalledSince: Date?
 
     init() {
         player.allowsExternalPlayback = true
         player.automaticallyWaitsToMinimizeStalling = true
+        player.appliesMediaSelectionCriteriaAutomatically = false
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.tick(time) }
         }
@@ -49,8 +38,6 @@ final class AVPlayerEngine: PlayerEngine {
             }
         }
     }
-
-    // MARK: - PlayerEngine
 
     func load(_ plan: PlaybackPlan) {
         self.plan = plan
@@ -72,13 +59,14 @@ final class AVPlayerEngine: PlayerEngine {
         let item = AVPlayerItem(asset: asset)
         item.preferredForwardBufferDuration = 30
         pendingStart = plan.startSeconds > 1 ? plan.startSeconds : nil
-        pendingLegible = nil
+        legibleStream = nil
+        legibleApplied = false
 
         if let index = plan.subtitleIndex {
             if let sidecar = plan.externalSubtitles.first(where: { $0.streamIndex == index }) {
                 loadCaptions(sidecar)
             } else {
-                pendingLegible = plan.subtitleStreams.first { $0.index == index }
+                legibleStream = plan.subtitleStreams.first { $0.index == index }
             }
         }
 
@@ -103,18 +91,17 @@ final class AVPlayerEngine: PlayerEngine {
         if player.timeControlStatus != .paused { player.rate = Float(rate) }
     }
 
-    /// AVPlayer gets one audio track from the server's stream; another means a new one.
     func selectAudio(_ streamIndex: Int, in plan: PlaybackPlan) -> Bool { false }
 
     func selectSubtitle(_ streamIndex: Int?, in plan: PlaybackPlan) -> Bool {
         guard let streamIndex else {
             captions = nil
             caption = nil
-            selectLegible(nil)
+            showLegible(nil)
             return true
         }
         if let sidecar = plan.externalSubtitles.first(where: { $0.streamIndex == streamIndex }) {
-            selectLegible(nil)
+            showLegible(nil)
             loadCaptions(sidecar)
             return true
         }
@@ -131,7 +118,6 @@ final class AVPlayerEngine: PlayerEngine {
         captionTask?.cancel()
     }
 
-    /// The page calls this when it closes; the engine is unusable after it.
     func shutdown() {
         stop()
         pollTask?.cancel()
@@ -140,8 +126,6 @@ final class AVPlayerEngine: PlayerEngine {
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         endObserver = nil
     }
-
-    // MARK: - Ticking
 
     private func tick(_ time: CMTime) {
         guard plan != nil, pendingStart == nil else { return }
@@ -168,10 +152,7 @@ final class AVPlayerEngine: PlayerEngine {
                 pendingStart = nil
                 seek(to: start)
             }
-            if let stream = pendingLegible {
-                pendingLegible = nil
-                selectLegible(matching: stream, in: item)
-            }
+            applyLegible()
         default:
             break
         }
@@ -192,7 +173,6 @@ final class AVPlayerEngine: PlayerEngine {
         }
     }
 
-    /// Waiting after it had started is a stall: the log gets when, why, and for how long.
     private func noteStall(_ status: AVPlayer.TimeControlStatus) {
         let at = Ticks.clock(player.currentTime().seconds.isFinite ? player.currentTime().seconds : 0)
         switch status {
@@ -214,8 +194,6 @@ final class AVPlayerEngine: PlayerEngine {
         }
     }
 
-    /// The error, what it came from, and the stream's own last error: what the alert's one
-    /// line leaves out.
     private static func failureDetails(_ item: AVPlayerItem) -> String {
         var parts: [String] = []
         if let error = item.error as NSError? {
@@ -229,8 +207,6 @@ final class AVPlayerEngine: PlayerEngine {
         }
         return parts.isEmpty ? "no error given" : parts.joined(separator: "; ")
     }
-
-    // MARK: - Subtitles
 
     private func loadCaptions(_ sidecar: ExternalSubtitle) {
         captionTask?.cancel()
@@ -258,27 +234,29 @@ final class AVPlayerEngine: PlayerEngine {
         if text != caption { caption = text }
     }
 
-    /// The HLS stream's own subtitle rendition for `stream`: the server names each after
-    /// its language, so the language is what is matched.
-    ///
-    /// The synchronous, deprecated lookup on purpose: by `readyToPlay` the stream's
-    /// selection groups are loaded, and the async form would send a non-Sendable item
-    /// across an await.
-    private func selectLegible(matching stream: MediaStream, in item: AVPlayerItem) {
-        guard let group = item.asset.mediaSelectionGroup(forMediaCharacteristic: .legible) else { return }
-        let options = group.options
-        let wanted = stream.language.map { Locale.LanguageCode($0) }
-        let option = options.first { option in
-            guard let wanted, let code = option.locale?.language.languageCode else { return false }
-            return code == wanted || code.identifier(.alpha3) == wanted.identifier
-        } ?? options.first
-        item.select(option, in: group)
+    private func showLegible(_ stream: MediaStream?) {
+        legibleStream = stream
+        legibleApplied = false
+        applyLegible()
     }
 
-    private func selectLegible(_ option: AVMediaSelectionOption?) {
-        guard let item = player.currentItem,
-              let group = item.asset.mediaSelectionGroup(forMediaCharacteristic: .legible)
-        else { return }
-        item.select(option, in: group)
+    private func applyLegible() {
+        guard !legibleApplied, let item = player.currentItem, item.status == .readyToPlay else { return }
+        legibleApplied = true
+        guard let group = item.asset.mediaSelectionGroup(forMediaCharacteristic: .legible) else { return }
+        let options = group.options
+        let described = options.map {
+            SubtitleOption(language: $0.locale?.language.languageCode?.identifier, isMachineGenerated: Self.isMachineGenerated($0))
+        }
+        let choice = SubtitleChoice.index(for: legibleStream, among: described)
+        item.select(choice.map { options[$0] }, in: group)
+        let line = "AVPlayer subtitle: \(choice.map { options[$0].displayName } ?? "none") of \(options.count), "
+            + "\(described.filter(\.isMachineGenerated).count) generated left off"
+        Task { await Diagnostics.shared.record("player", line) }
+    }
+
+    private static func isMachineGenerated(_ option: AVMediaSelectionOption) -> Bool {
+        guard #available(iOS 26.0, *) else { return false }
+        return option.hasMediaCharacteristic(.machineGenerated)
     }
 }

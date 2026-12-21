@@ -55,7 +55,7 @@ protocol PlayerEngine: AnyObject {
 2. **Direct stream:** the server remuxes MKV to HLS fMP4 and may transcode only the audio (TrueHD/DTS → E-AC-3). This is cheap, and keeps Dolby Vision/HDR10, PiP and AirPlay.
 3. **Transcode:** only when the video itself can't be played, or when subtitles must be burned in (PGS, VobSub, or styled ASS when "keep ASS styling" is on).
 
-Text subtitles reach AVPlayer as WebVTT inside the HLS stream. When the server has a GPU, transcodes are cheap, but direct stream is preferred so the original video reaches the phone.
+Text subtitles come beside the video as the server's WebVTT, drawn by the app. When the server has a GPU, transcodes are cheap, but direct stream is preferred so the original video reaches the phone.
 
 An mpv engine for iOS (MPVKit) is a later milestone, for direct play of MKV with styled ASS on the phone.
 
@@ -66,7 +66,7 @@ An mpv engine for iOS (MPVKit) is a later milestone, for direct play of MKV with
 | Containers | mkv, mp4, m4v, mov, webm, ts, m2ts, avi, mpegts, ogg, flv, wmv/asf, … | mp4, m4v, mov; HLS (fMP4/TS) |
 | Video | h264, hevc, vp9, av1, mpeg2video, vc1, mpeg4, vp8 (VA-API for h264/hevc/vp9/av1 on Arrow Lake) | h264, hevc; DV profiles 5/8 through HLS fMP4 |
 | Audio | everything (decoded) | aac, ac3, eac3, alac, flac, mp3; TrueHD/DTS → server audio transcode |
-| Subtitles | all: Embed/External | srt, vtt, (plain ass) → Hls; pgssub/dvdsub/styled ass → Encode |
+| Subtitles | all: Embed/External | srt, vtt, (plain ass) → External, drawn by the app; pgssub/dvdsub/styled ass → Encode |
 | Transcoding target | HLS fMP4 HEVC/AAC (rarely used) | HLS fMP4: HEVC (current Apple devices decode it in hardware), else H.264; AAC or E-AC-3 |
 
 - **CodecProfiles** carry conditions on `VideoBitDepth`, `VideoRangeType`, `Width`/`Height` and `AudioChannels`.
@@ -83,7 +83,7 @@ An mpv engine for iOS (MPVKit) is a later milestone, for direct play of MKV with
 ## Subtitles
 
 - **mpv:** all formats. Embedded MKV fonts work with direct play. External subtitle streams come from `/Videos/{id}/{mediaSourceId}/Subtitles/{index}/Stream.{format}` and are added with `sub-add`.
-- **AVPlayer:** WebVTT through HLS. Anything image-based or styled gets burned in by the server, chosen in the profile.
+- **AVPlayer:** text subtitles are the server's sidecar WebVTT (`Stream.vtt`), drawn by the app over the video; its HLS WebVTT is timed for MPEG-TS and lands 10 s late on fMP4. Anything image-based or styled gets burned in by the server, chosen in the profile. AVPlayer's automatic media selection is off, and the machine-generated subtitles of iOS 27 are never selected: only the app's subtitle menu decides what is shown.
 - **Default track:** language rules per audio language (for example "Japanese audio → English subs; English audio → forced only"), then forced flags, then `DefaultSubtitleStreamIndex`.
 
 ## HDR and Dolby Vision
