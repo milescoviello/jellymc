@@ -106,8 +106,6 @@ struct ProfileTests {
     @Test func avPlayerBurnsInWhatItCannotDraw() {
         let profile = DeviceProfiles.avPlayer(PlaybackPreferences())
         let methods = Dictionary(profile.subtitleProfiles.map { ($0.format, $0.method) }, uniquingKeysWith: { first, _ in first })
-        // Beside the video, never in the HLS manifest: the server's WebVTT segments are
-        // timed for MPEG-TS and land 10 s late on its fMP4 streams.
         #expect(methods["subrip"] == "External")
         #expect(!profile.subtitleProfiles.contains { $0.method == "Hls" })
         #expect(profile.transcodingProfiles.first?.enableSubtitlesInManifest == false)
