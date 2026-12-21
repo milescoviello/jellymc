@@ -2,13 +2,6 @@ name: Build iOS app
 
 # Produces an UNSIGNED .ipa. It is re-signed on-device by xtool with a free
 # Apple developer certificate, which is why nothing here needs secrets.
-#
-# There is no macOS available locally, so this workflow is the compiler: a red
-# run here is the only signal that the iOS Swift does not build. (The shared Core is
-# also built and tested on Linux, before a push: see docs/dev-workflow.md.)
-#
-# One job, not the Music app's two: the repository is private, and macOS minutes count
-# ten times against the allowance.
 
 on:
     workflow_dispatch:
@@ -36,14 +29,11 @@ jobs:
         steps:
             - uses: actions/checkout@v5
 
-            # On his macOS build VM (self-hosted runner `jellymc-vm`), never GitHub's hosted runners
-            # (his order, 12-04). ~/src/build/xb27 is Xcode 26.5's tools with Xcode 27.2's SDKs.
             - name: Show toolchain
               run: |
                   ~/src/build/xb27 -version
                   swift --version
 
-            # Pure logic, `swift test`, no simulator: the same tests Linux runs.
             - name: Test the shared core
               run: swift test --disable-sandbox
 
@@ -72,7 +62,7 @@ jobs:
                     -project Jellymc.xcodeproj \
                     -target Jellymc \
                     -configuration Release \
-                    -sdk iphoneos27.2 \
+                    -sdk iphoneos27.3 \
                     SYMROOT="$HOME/src/build/jellymc-build" \
                     OBJROOT="$HOME/src/build/jellymc-obj" \
                     DSTROOT="$RUNNER_TEMP/dst" \
