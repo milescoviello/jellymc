@@ -1,23 +1,13 @@
 import Foundation
 import Observation
 
-// The state each screen shows, shared by the SwiftUI and the GTK screens: what to fetch,
-// how to page, what to keep while refreshing. Views read these and call their methods;
-// nothing here knows which toolkit draws it.
-
-/// How a row of cards is drawn.
 enum CardStyle: String, Codable, Sendable {
-    /// 2:3 posters: films, series.
     case poster
-    /// 16:9 stills: episodes, continue watching.
     case landscape
 }
 
-/// A library seen one way: what a row's "See All" opens, and what a library's Library,
-/// Collections and genre pages page through.
 struct Browse: Codable, Sendable, Equatable, Hashable {
     var title: String
-    /// Nil for every library at once: collections live in their own.
     var libraryId: String?
     var itemTypes: [ItemKind]
     var sort: ItemQuery.Sort = .name
@@ -28,7 +18,6 @@ struct Browse: Codable, Sendable, Equatable, Hashable {
     var isDescending: Bool { descending ?? sort.defaultDescending }
 }
 
-/// A row of cards with a title: Plex's hubs.
 struct HomeRow: Identifiable, Codable, Sendable, Equatable {
     enum Kind: String, Codable, Sendable {
         case continueWatching, recentlyAdded, recentlyReleased, topRated, recentlyViewed
@@ -40,13 +29,10 @@ struct HomeRow: Identifiable, Codable, Sendable, Equatable {
     var title: String
     var style: CardStyle
     var items: [BaseItem]
-    /// The library the row belongs to, if one.
     var libraryId: String?
-    /// What "See All" opens: the library, sorted or filtered the row's way.
     var seeAll: Browse?
 }
 
-/// The kinds of item a library holds.
 func libraryItemTypes(_ library: BaseItem) -> [ItemKind] {
     switch library.collectionType {
     case "movies": return [.movie]
@@ -58,7 +44,6 @@ func libraryItemTypes(_ library: BaseItem) -> [ItemKind] {
     }
 }
 
-/// Plex's Home: Continue Watching, then what is new in each library.
 @MainActor
 @Observable
 final class HomeModel {
@@ -67,8 +52,6 @@ final class HomeModel {
     private(set) var isLoading = false
     private(set) var error: String?
     @ObservationIgnored private var loaded = false
-    /// Loads overlap (the player closing, a change on the server); only the newest may
-    /// write, or a slow older one would put back what was there before the change.
     @ObservationIgnored private var latestLoad = 0
 
     private struct Snapshot: Codable {
@@ -78,7 +61,6 @@ final class HomeModel {
 
     private func cacheKey(_ client: JellyfinClient) -> String { "home-v2-\(client.userId ?? "")" }
 
-    /// Shows the cached home first, then whatever the server says now.
     func load(_ client: JellyfinClient, force: Bool = false) async {
         if !loaded, let snapshot = ResponseCache.load(Snapshot.self, key: cacheKey(client)) {
             rows = snapshot.rows
@@ -101,7 +83,6 @@ final class HomeModel {
             async let resume = client.resume()
             async let nextUp = client.nextUp()
             async let watchlist = Hubs.watchlist(client)
-            // The server's own Home settings: a library can be kept out of "Latest".
             let excluded = Set((try? await user)?.configuration?.latestItemsExcludes ?? [])
             var perLibrary: [(Int, [HomeRow])] = []
             await withTaskGroup(of: (Int, [HomeRow]).self) { group in
@@ -115,7 +96,6 @@ final class HomeModel {
             if !continuing.isEmpty {
                 rows.append(HomeRow(id: "continue", kind: .continueWatching, title: "Continue Watching", style: .landscape, items: continuing))
             }
-            // Plex's Watchlist is what was marked to watch; here, the favourites not yet seen.
             if let watchlist = await watchlist { rows.append(watchlist) }
             rows += perLibrary.sorted { $0.0 < $1.0 }.flatMap(\.1)
             guard load == latestLoad else { return }
@@ -134,10 +114,8 @@ final class HomeModel {
         loaded = false
     }
 
-    /// Home with no server: what is on the device, in Plex's rows. Places kept offline
-    /// count (the outbox's); a film is Continue Watching while part watched.
-    static func offlineRows(_ downloads: [DownloadRecord]) -> [HomeRow] {
-        let saved = downloads.filter(\.isDone).map { Outbox.shared.applying(to: $0.item) }
+    static func offlineRows(_ downloads: [DownloadRecord], outbox: Outbox = .shared) -> [HomeRow] {
+        let saved = downloads.filter(\.isDone).map { outbox.applying(to: $0.item) }
         let started = saved.filter { $0.resumeSeconds > 0 && !$0.isPlayed }
         var rows: [HomeRow] = []
         if !started.isEmpty {
@@ -150,8 +128,6 @@ final class HomeModel {
         return rows
     }
 
-    /// The server's own Home settings for each library, as Plex's Pin to Home: whether its
-    /// Recently Added row shows on Home.
     private(set) var hiddenFromHome: Set<String> = []
 
     func loadHomeSettings(_ client: JellyfinClient) async {
@@ -159,7 +135,6 @@ final class HomeModel {
         hiddenFromHome = Set(user.configuration?.latestItemsExcludes ?? [])
     }
 
-    /// Shows a library's row on Home or not, on the server, so every app sees it.
     func setOnHome(_ library: BaseItem, _ shown: Bool, client: JellyfinClient) async {
         var hidden = hiddenFromHome
         if shown { hidden.remove(library.id) } else { hidden.insert(library.id) }
@@ -173,7 +148,6 @@ final class HomeModel {
         }
     }
 
-    /// Updates an item wherever it appears after its played or favourite state changed.
     func replace(_ item: BaseItem) {
         rows = rows.map { row in
             var row = row
@@ -182,8 +156,6 @@ final class HomeModel {
         }
     }
 
-    /// Films and shows, and collections of them, and home videos: the app is for
-    /// watching. Music, books, photos and Live TV libraries are left out.
     nonisolated static func isShown(_ view: BaseItem) -> Bool {
         ["movies", "tvshows", "boxsets", "playlists", "homevideos"].contains(view.collectionType)
     }
@@ -193,11 +165,7 @@ final class HomeModel {
     }
 }
 
-/// The rows Plex builds: for Home, and for each library's Recommended tab.
 enum Hubs {
-    /// Plex's Continue Watching is one row with one card per show: what was stopped part
-    /// way, most recent first (a show's latest episode only), then the next episode of each
-    /// other show going on ("On Deck").
     static func continueWatching(resume: [BaseItem], nextUp: [BaseItem]) -> [BaseItem] {
         let sorted = resume.sorted { ($0.userData?.lastPlayedDate ?? .distantPast) > ($1.userData?.lastPlayedDate ?? .distantPast) }
         var seen = Set<String>()
@@ -209,7 +177,6 @@ enum Hubs {
         return started + next
     }
 
-    /// Films and shows marked as favourites and not finished, newest marked first.
     static func watchlist(_ client: JellyfinClient) async -> HomeRow? {
         var query = ItemQuery()
         query.recursive = true
@@ -225,8 +192,6 @@ enum Hubs {
         )
     }
 
-    /// Home's row for one library, as Plex's Home has it: what was added. The rest is in
-    /// the library's Recommended tab.
     static func home(for library: BaseItem, _ client: JellyfinClient) async -> [HomeRow] {
         guard let items = try? await client.latest(parentId: library.id), !items.isEmpty else { return [] }
         return [HomeRow(
@@ -237,7 +202,6 @@ enum Hubs {
         )]
     }
 
-    /// A library's Recommended tab.
     static func recommended(for library: BaseItem, _ client: JellyfinClient) async -> [HomeRow] {
         library.collectionType == "tvshows" ? await shows(library, client) : await films(library, client)
     }
@@ -267,7 +231,6 @@ enum Hubs {
         rows += await genres
         rows.append(row("viewed", .recentlyViewed, "Recently Viewed", .poster, (await viewed)?.items ?? [], library,
                         Browse(title: "Recently Viewed", libraryId: id, itemTypes: [.movie], sort: .lastPlayed, filter: .played)))
-        // Watched longest ago: worth another look.
         rows.append(row("rediscover", .rediscover, "Rediscover", .poster, (await rediscover)?.items ?? [], library))
         return rows.filter { !$0.items.isEmpty }
     }
@@ -289,10 +252,8 @@ enum Hubs {
         rows.append(row("added", .recentlyAdded, "Recently Added", .poster, (await added) ?? [], library,
                         Browse(title: "Recently Added", libraryId: id, itemTypes: [.series], sort: .dateAdded)))
         rows.append(row("aired", .newEpisodes, "New Episodes", .landscape, (await aired) ?? [], library))
-        // Shows added and not begun.
         let unstarted = ((await fresh)?.items ?? []).filter { ($0.userData?.playedPercentage ?? 0) == 0 && !$0.isPlayed }
         rows.append(row("start", .startWatching, "Start Watching", .poster, Array(unstarted.prefix(20)), library))
-        // What the show being watched now is like.
         // The server's like-this can name the show itself; that is no suggestion.
         if let show = continuing.first, let showId = show.seriesId ?? (show.type == .series ? show.id : nil),
            let alike = (try? await client.similar(to: showId, limit: 16))?.filter({ $0.id != showId }), !alike.isEmpty {
@@ -301,7 +262,6 @@ enum Hubs {
         rows.append(row("top", .topRated, "Top Rated", .poster, (await top)?.items ?? [], library,
                         Browse(title: "Top Rated", libraryId: id, itemTypes: [.series], sort: .rating)))
         rows += await genres
-        // Begun and left the longest.
         let lapsed = ((await touched)?.items ?? []).filter {
             let done = $0.userData?.playedPercentage ?? 0
             return done > 0 && done < 100 && !$0.isPlayed
@@ -327,7 +287,6 @@ enum Hubs {
         )
     }
 
-    /// The newest episodes to air, of every show in the library.
     private static func episodes(_ library: BaseItem, _ client: JellyfinClient) async -> [BaseItem]? {
         var query = ItemQuery()
         query.parentId = library.id
@@ -340,11 +299,9 @@ enum Hubs {
         return try? await client.items(query).items
     }
 
-    /// Two genres, a different two each time, best rated first: "Top Movies in Action".
     private static func genreRows(_ library: BaseItem, _ client: JellyfinClient, noun: String) async -> [HomeRow] {
         let types = libraryItemTypes(library)
         guard let genres = try? await client.genres(parentId: library.id, includeItemTypes: types), !genres.isEmpty else { return [] }
-        // Only genres with a row's worth in them; the server counts them.
         let full = genres.filter { ($0.childCount ?? 0) >= 3 }
         var rows: [HomeRow] = []
         for genre in full.shuffled().prefix(2) {
@@ -388,9 +345,7 @@ enum Hubs {
     }
 }
 
-/// What plays after what: Plex's Shuffle, and a collection played through.
 enum Queues {
-    /// Everything after `item` in `list`: a collection's Play goes on to the next film.
     static func after(_ item: BaseItem, in list: [BaseItem]) -> [BaseItem] {
         guard let index = list.firstIndex(where: { $0.id == item.id }) else { return [] }
         return Array(list[(index + 1)...])
@@ -401,7 +356,6 @@ enum Queues {
     }
 }
 
-/// A library's Recommended tab: Plex's rows for it.
 @MainActor
 @Observable
 final class RecommendedModel {
@@ -430,7 +384,6 @@ final class RecommendedModel {
     }
 }
 
-/// A library's Categories tab: its genres.
 @MainActor
 @Observable
 final class GenresModel {
@@ -451,7 +404,6 @@ final class GenresModel {
     }
 }
 
-/// A library, or part of one, paged as it scrolls.
 @MainActor
 @Observable
 final class LibraryModel {
@@ -469,7 +421,6 @@ final class LibraryModel {
     var filter: ItemQuery.Filter? {
         didSet { if filter != oldValue { restart() } }
     }
-    /// Plex's other filters: a genre, a decade, a content rating, a resolution.
     var genre: String? {
         didSet { if genre != oldValue { restart() } }
     }
@@ -482,7 +433,6 @@ final class LibraryModel {
     var resolution: Resolution? {
         didSet { if resolution != oldValue { restart() } }
     }
-    /// What the filters can be set to, from the server.
     private(set) var choices = LibraryFilters()
     @ObservationIgnored private var client: JellyfinClient?
     @ObservationIgnored private var generation = 0
@@ -499,7 +449,6 @@ final class LibraryModel {
         genre = browse.genre
     }
 
-    /// How many filters are on, for the button's badge.
     var activeFilters: Int {
         [filter != nil, genre != nil && genre != browse.genre, decade != nil, contentRating != nil, resolution != nil].filter { $0 }.count
     }
@@ -512,12 +461,10 @@ final class LibraryModel {
         resolution = nil
     }
 
-    /// The whole of a library, by title.
     convenience init(library: BaseItem) {
         self.init(browse: Browse(title: library.title, libraryId: library.id, itemTypes: libraryItemTypes(library)))
     }
 
-    /// Every collection, from whichever library.
     static func collections() -> LibraryModel {
         LibraryModel(browse: Browse(title: "Collections", libraryId: nil, itemTypes: [.boxSet]))
     }
@@ -551,11 +498,8 @@ final class LibraryModel {
         await fetch(from: items.count, replacing: false)
     }
 
-    /// Whether the A–Z bar means anything: titles in order.
     var isAlphabetical: Bool { sort == .name && !descending }
 
-    /// Where the first title from `letter` on is: what the A–Z bar jumps to. "#" is the
-    /// start, before A.
     func index(of letter: String) async -> Int? {
         guard let client, isAlphabetical else { return nil }
         if letter == "#" { return 0 }
@@ -565,8 +509,6 @@ final class LibraryModel {
         return (try? await client.items(query))?.totalRecordCount
     }
 
-    /// Plex's Shuffle on a library: items from all of it in a random order, the first to
-    /// play and the rest queued. A show is its episodes, shuffled across the show.
     func shuffled(limit: Int = 100) async -> [BaseItem] {
         guard let client else { return [] }
         var query = baseQuery()
@@ -577,7 +519,6 @@ final class LibraryModel {
         return (try? await client.items(query).items.filter { $0.type?.isVideo == true }) ?? []
     }
 
-    /// Pages in until `index` is loaded, for a jump.
     func load(through index: Int) async {
         while items.count <= index, hasMore {
             let before = items.count
@@ -640,24 +581,16 @@ final class LibraryModel {
     }
 }
 
-/// A film, series, season, episode, collection or person, with what its page shows:
-/// Plex's pre-play screen.
 @MainActor
 @Observable
 final class ItemModel {
     let id: String
     private(set) var item: BaseItem?
-    /// A series' seasons, as a row of posters.
     private(set) var seasons: [BaseItem] = []
-    /// A season's episodes.
     private(set) var episodes: [BaseItem] = []
-    /// For a series: the episode the play button starts (Plex's On Deck).
     private(set) var nextEpisode: BaseItem?
-    /// A collection's or folder's contents; a person's films and shows.
     private(set) var children: [BaseItem] = []
-    /// Related: Plex's "More Like This".
     private(set) var similar: [BaseItem] = []
-    /// Trailers and special features.
     private(set) var extras: [BaseItem] = []
     private(set) var error: String?
     @ObservationIgnored private var client: JellyfinClient?
@@ -688,7 +621,6 @@ final class ItemModel {
                 self.seasons = (try? await seasons) ?? []
                 nextEpisode = (try? await next)?.first.map(Outbox.shared.applying)
                 if nextEpisode == nil, let first = self.seasons.first {
-                    // All watched, or never begun: the play button starts at the beginning.
                     nextEpisode = (try? await client.episodes(seriesId: id, seasonId: first.id))?.first
                 }
             case .season?:
@@ -722,28 +654,22 @@ final class ItemModel {
         }
     }
 
-    /// What the big play button plays: the film or episode, a series' next episode, a
-    /// season's first unwatched one.
     var playable: BaseItem? {
         guard let item else { return nil }
         if item.type == .series { return nextEpisode }
         if item.type == .season {
-            // One part way through comes first, the latest touched; then the first not seen.
             let started = episodes.filter { $0.resumeSeconds > 0 }
                 .max { ($0.userData?.lastPlayedDate ?? .distantPast) < ($1.userData?.lastPlayedDate ?? .distantPast) }
             return started ?? episodes.first { !$0.isPlayed } ?? episodes.first
         }
         if item.type == .boxSet {
-            // The first film not yet seen, in the collection's order.
             let films = children.filter { $0.type?.isVideo == true }
             return films.first { !$0.isPlayed } ?? films.first
         }
-        // A playlist plays from its top, as Plex's does.
         if item.type == .playlist { return children.first { $0.type?.isVideo == true } }
         return item.type?.isVideo == true ? item : nil
     }
 
-    /// Whether the page has a Shuffle button: a show, a season, a collection.
     var canShuffle: Bool {
         guard let item else { return false }
         switch item.type {
@@ -753,8 +679,6 @@ final class ItemModel {
         }
     }
 
-    /// Plex's Shuffle: every episode of the show or season, or every film in the
-    /// collection, in a random order. The first plays; the rest are the queue.
     func shuffled() async -> [BaseItem] {
         guard let client, let item else { return [] }
         switch item.type {
@@ -769,7 +693,6 @@ final class ItemModel {
         }
     }
 
-    /// What follows the play button: the rest of a collection.
     var queueAfterPlayable: [BaseItem] {
         guard let item, item.type == .boxSet || item.type == .playlist, let playable else { return [] }
         return Queues.after(playable, in: children.filter { $0.type?.isVideo == true })
@@ -781,7 +704,6 @@ final class ItemModel {
         if let data = try? await client.setPlayed(played, itemId: item.id) {
             item.userData = data
             self.item = item
-            // A show or season marked watched marks its episodes, on the server and here.
             episodes = episodes.map { episode in
                 var episode = episode
                 episode.userData = (episode.userData ?? UserItemData()).marked(played: played)
@@ -814,7 +736,6 @@ final class ItemModel {
     }
 }
 
-/// Search as you type, grouped by kind.
 @MainActor
 @Observable
 final class SearchModel {
@@ -823,7 +744,6 @@ final class SearchModel {
     }
     private(set) var results: [BaseItem] = []
     private(set) var isSearching = false
-    /// What was searched for lately, newest first: shown while the field is empty.
     private(set) var recent: [String] = []
     @ObservationIgnored var client: JellyfinClient?
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -837,8 +757,6 @@ final class SearchModel {
         }
     }
 
-    /// Keeps a search (the current one unless told): when one of its results is opened,
-    /// or Enter is pressed.
     func remember(_ searched: String? = nil) {
         let term = (searched ?? query).trimmingCharacters(in: .whitespacesAndNewlines)
         guard term.count >= 2 else { return }
