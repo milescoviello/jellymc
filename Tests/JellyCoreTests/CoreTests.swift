@@ -3,7 +3,6 @@ import Testing
 
 @testable import JellyCore
 
-/// Recorded from a Jellyfin 12.2 test server: the shapes the app has to read.
 struct DecodingTests {
     @Test func decodesAFilmWithEverythingADetailPageAsksFor() throws {
         let item = try JSONCoding.decoder().decode(BaseItem.self, from: fixture("item-sintel"))
@@ -31,7 +30,6 @@ struct DecodingTests {
     @Test func decodesLibrariesAndServerInfo() throws {
         let views = try JSONCoding.decoder().decode(ItemsPage<BaseItem>.self, from: fixture("user-views"))
         #expect(Set(views.items.compactMap(\.collectionType)) == ["movies", "tvshows", "music"])
-        // The app shows films, shows and home videos only: music is left out.
         #expect(views.items.filter(HomeModel.isShown).compactMap(\.collectionType).sorted() == ["movies", "tvshows"])
         let info = try JSONCoding.decoder().decode(PublicSystemInfo.self, from: fixture("system-info-public"))
         #expect(info.version?.hasPrefix("12.") == true)
@@ -162,7 +160,6 @@ struct PreferencesTests {
         #expect(preferences.initialTracks(for: source()) == (audio: 2, subtitle: 3))
     }
 
-    /// A film made in English whose file flags a dub, and the dub's subtitles, as default.
     private func dubbedFilm() -> (MediaSource, BaseItem) {
         func make(_ type: MediaStream.Kind, _ index: Int, _ language: String, isDefault: Bool = false) -> MediaStream {
             var stream = MediaStream(type: type, index: index)
@@ -186,9 +183,7 @@ struct PreferencesTests {
         let (source, item) = dubbedFilm()
         let preferences = Preferences()
         #expect(preferences.initialTracks(for: source, item: item) == (audio: 2, subtitle: nil))
-        // Knowing nothing of where it was made, the file's own choice stands.
         #expect(preferences.initialTracks(for: source) == (audio: 1, subtitle: 3))
-        // A language chosen in Settings always wins.
         var russian = Preferences()
         russian.preferredAudioLanguage = "rus"
         #expect(russian.initialTracks(for: source, item: item).audio == 1)
@@ -247,7 +242,6 @@ struct DownloadPlannerTests {
         var original = record
         original.quality = .original
         #expect(DownloadPlanner.url(for: original, client: client)?.absoluteString.contains("/Items/film/Download?ApiKey=") == true)
-        // Text subtitles come along as WebVTT; image ones cannot.
         let subtitles = DownloadPlanner.subtitleURLs(for: record, client: client)
         #expect(subtitles.map(\.0.index) == [2])
         #expect(subtitles.first?.1.absoluteString.contains("/Subtitles/2/0/Stream.vtt") == true)
@@ -257,7 +251,6 @@ struct DownloadPlannerTests {
         var film = item(container: "mkv", video: "hevc", audio: "opus")
         film.runTimeTicks = Ticks.from(seconds: 3600)
         var record = DownloadRecord(item: film, mediaSourceId: "ms", quality: .converted(bitrate: 8_000_000), state: .downloading, addedAt: Date())
-        // 8 Mbps for an hour is 3.6 GB.
         #expect(DownloadPlanner.expectedBytes(for: record) == 3_600_000_000)
         record.quality = .original
         #expect(DownloadPlanner.expectedBytes(for: record) == nil)
@@ -324,7 +317,6 @@ struct DownloadRecordTests {
 
 @MainActor
 struct SessionPreviewTests {
-    /// An engine that plays nothing: the session only needs somewhere to send the file.
     private final class StillEngine: PlayerEngine {
         let kind = PlayerKind.mpv
         var onEvent: (@MainActor (PlayerEvent) -> Void)?
@@ -339,7 +331,6 @@ struct SessionPreviewTests {
     }
 
     @Test func previewsComeFromThePlayingSourcesTiles() async throws {
-        // Nothing listens there: the session falls back on the item it was given.
         let nowhere = JellyfinClient(
             baseURL: URL(string: "http://127.0.0.1:9")!,
             device: DeviceIdentity(deviceName: "Test", deviceId: "device-1", version: "0.1.0"),
@@ -384,7 +375,6 @@ struct ServerMessageTests {
     }
 
     @Test func readsWhatJellyfinSends() throws {
-        // Both as a 12.2 server sent them to the test socket.
         #expect(decode(#"{"MessageId":"416cf1d220a948ff955a851ffe38b4fb","Data":60,"MessageType":"ForceKeepAlive"}"#) == .forceKeepAlive(seconds: 60))
         let changed = decode(#"""
         {"MessageId":"c85e","Data":{"UserId":"8cbc","UserDataList":[{"PlaybackPositionTicks":0,"PlayCount":0,"IsFavorite":false,"Played":true,"Key":"10378","ItemId":"4216"},{"PlayedPercentage":50,"UnplayedItemCount":2,"PlaybackPositionTicks":0,"PlayCount":0,"IsFavorite":false,"Played":false,"Key":"x","ItemId":"series"}]},"MessageType":"UserDataChanged"}
@@ -435,7 +425,6 @@ struct PlexLayoutTests {
         var film = BaseItem(id: "film")
         film.type = .movie
         film.userData = UserItemData(playbackPositionTicks: 10, lastPlayedDate: Date(timeIntervalSince1970: 150))
-        // An older episode of show b started too; next up has b, and c twice.
         let older = episode("b4", series: "b", played: Date(timeIntervalSince1970: 50), position: 50)
         let row = Hubs.continueWatching(
             resume: [old, new, film, older],
@@ -551,7 +540,6 @@ struct LibraryFilterTests {
 
 struct PreferencesUpgradeTests {
     @Test func readsWhatAnOlderAppSaved() throws {
-        // As 1.0's predecessor saved it: no subtitleSize, and an unknown mode.
         let old = #"{"autoplayNext":false,"subtitleMode":"sometimes","localPlayback":{"maxBitrate":20000000,"maxWidth":0,"keepASSStyling":true,"forceTranscode":false},"segmentActions":[]}"#
         let read = try JSONDecoder().decode(Preferences.self, from: Data(old.utf8))
         #expect(read.autoplayNext == false)
@@ -610,7 +598,6 @@ struct RecentSearchTests {
             search.query = term
             search.remember()
         }
-        // "x" is too short to keep; "Sintel " is "sintel" again, moved to the front.
         #expect(search.recent == ["Sintel", "bunny"])
         for index in 0 ..< 12 {
             search.query = "term \(index)"
@@ -638,14 +625,12 @@ struct RoamingSettingsTests {
         #expect(desktop.subtitleMode == .always)
         #expect(desktop.preferredSubtitleLanguage == "eng")
         #expect(desktop.autoplayNext == false)
-        // Each keeps its own quality.
         #expect(desktop.localPlayback.maxBitrate == 120_000_000)
     }
 }
 
 struct BlurHashTests {
     @Test func readsTheAverageColour() throws {
-        // Real hashes: a light logo, and one made for this test with a near-black average.
         let light = try #require(BlurHash.lightness("OJC=,ya|IsoKIrj@az0lfQ$}j@NJazWD9fj@WDaz$}oKNJ"))
         #expect(light > 0.2)
         let dark = try #require(BlurHash.lightness("L00000fQfQfQfQfQfQfQfQfQfQfQ"))
@@ -656,18 +641,20 @@ struct BlurHashTests {
 
 @MainActor
 struct OfflineHomeTests {
-    @Test func downloadsMakeHomeWithNoServer() {
+    @Test func downloadsMakeHomeWithNoServer() throws {
         func record(_ id: String, position: Int64 = 0, done: Bool = true) -> DownloadRecord {
             var item = BaseItem(id: id)
             item.type = .movie
             item.userData = UserItemData(playbackPositionTicks: Ticks.from(seconds: Double(position)))
             return DownloadRecord(item: item, mediaSourceId: "ms", quality: .original, state: done ? .done : .downloading, addedAt: Date())
         }
-        let rows = HomeModel.offlineRows([record("a", position: 100), record("b"), record("c", done: false)])
+        let outbox = Outbox(file: FileManager.default.temporaryDirectory.appendingPathComponent("outbox-\(UUID().uuidString).json"))
+        let rows = HomeModel.offlineRows([record("a", position: 100), record("b"), record("c", done: false)], outbox: outbox)
+        try #require(rows.count == 2)
         #expect(rows.map(\.title) == ["Continue Watching", "Downloaded"])
         #expect(rows[0].items.map(\.id) == ["a"])
         #expect(rows[1].items.map(\.id) == ["b"])
-        #expect(HomeModel.offlineRows([]).isEmpty)
+        #expect(HomeModel.offlineRows([], outbox: outbox).isEmpty)
     }
 }
 
@@ -681,7 +668,6 @@ struct RemoteSessionTests {
 
 @MainActor
 struct AppLockTests {
-    /// A PIN kept in memory and a settings file of its own, and a clock the test moves.
     @MainActor
     final class Fixture {
         var pin: String?
@@ -721,7 +707,6 @@ struct AppLockTests {
             #expect(lock.attempt("0000") == .wrong(triesLeft: left))
         }
         #expect(lock.attempt("0000") == .wait(until: fixture.clock.addingTimeInterval(30)))
-        // Even the right one waits, and so does a fresh launch.
         #expect(lock.attempt("2580") == .wait(until: fixture.clock.addingTimeInterval(30)))
         #expect(fixture.lock().waitUntil == fixture.clock.addingTimeInterval(30))
         fixture.clock.addTimeInterval(31)
@@ -746,7 +731,6 @@ struct AppLockTests {
         fixture.clock.addTimeInterval(60)
         lock.becameActive()
         #expect(lock.isLocked && !lock.isCovered)
-        // A moment away that never reached the background (a call, Control Center).
         _ = lock.attempt("2580")
         lock.setDelay(.immediately)
         lock.becameInactive()
@@ -775,7 +759,6 @@ extension AppLockTests {
         #expect(!lock.isShown)
         lock.becameActive(playing: true)
         #expect(!lock.isShown)
-        // It ended while away: back to the library, which is asked for.
         lock.enteredBackground(playing: true)
         lock.becameActive(playing: false)
         #expect(lock.isLocked)
@@ -829,7 +812,6 @@ struct RemoteControlTests {
         #expect(remote.position() == 104)
         remote.apply([playing("s1", at: 100, paused: true, checkIn: clock.addingTimeInterval(-4))])
         #expect(remote.position() == 100)
-        // A clock that disagrees by minutes is held to what a report can be behind.
         remote.apply([playing("s1", at: 100, checkIn: clock.addingTimeInterval(-600))])
         #expect(remote.position() == 115)
     }
@@ -843,7 +825,6 @@ struct RemoteControlTests {
         #expect(remote.isPaused)
         clock.addTimeInterval(2)
         #expect(remote.position() == 100)
-        // The device has not reported yet: still paused here.
         remote.apply([playing("s1", at: 100, checkIn: clock.addingTimeInterval(-2))])
         #expect(remote.isPaused)
         remote.apply([playing("s1", at: 100, paused: true, checkIn: clock)])
@@ -882,7 +863,6 @@ struct DiagnosticsTests {
         #expect(!first.text.contains("secret"))
         #expect(!first.text.contains("before there is"))
 
-        // Recorded while the first part was on its way: it stays for the next send.
         await log.record("playback", "two")
         await log.markSent(first.bytes)
         let rest = try #require(await log.unsent())
@@ -891,7 +871,6 @@ struct DiagnosticsTests {
 
         await log.markSent(rest.bytes)
         #expect(await log.unsent() == nil)
-        // The screen still has all of it.
         #expect(await log.text().contains("one ApiKey=…"))
     }
 
