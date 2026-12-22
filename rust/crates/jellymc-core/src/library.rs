@@ -565,7 +565,7 @@ fn items(page: Option<ItemsPage<BaseItem>>) -> Vec<BaseItem> {
     page.map(|page| page.items).unwrap_or_default()
 }
 
-pub(crate) fn kinds(names: &[&str]) -> Vec<ItemKind> {
+pub fn kinds(names: &[&str]) -> Vec<ItemKind> {
     names.iter().map(|name| ItemKind::new(*name)).collect()
 }
 

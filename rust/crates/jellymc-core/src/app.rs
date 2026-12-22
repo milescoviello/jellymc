@@ -241,6 +241,10 @@ impl AppState {
         self.inner.lock().unwrap().client.clone()
     }
 
+    pub fn observers(&self) -> &Observers {
+        &self.observers
+    }
+
     pub fn subscribe(&self, listener: impl Fn() + Send + Sync + 'static) -> u64 {
         self.observers.subscribe(listener)
     }
