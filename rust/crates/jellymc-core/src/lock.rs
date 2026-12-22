@@ -103,7 +103,8 @@ pub enum Attempt {
     Wait { until: DateTime<Utc> },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "PascalCase")]
 pub struct LockSnapshot {
     pub is_enabled: bool,
     pub is_locked: bool,

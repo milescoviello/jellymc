@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Every library the server shares.
 struct LibrariesView: View {
     @Environment(AppState.self) private var state
 
@@ -34,7 +33,6 @@ struct LibrariesView: View {
     }
 }
 
-/// A library, as Plex lays one out: Recommended, Library, Collections and Categories.
 struct LibraryView: View {
     let library: BaseItem
     @State private var tab: Tab = .recommended
@@ -94,7 +92,6 @@ struct LibraryView: View {
     }
 }
 
-/// A library's Recommended tab.
 struct RecommendedView: View {
     @Environment(AppState.self) private var state
     @State private var model: RecommendedModel
@@ -128,7 +125,6 @@ struct RecommendedView: View {
     }
 }
 
-/// A library's Categories tab: a tile for each genre.
 struct CategoriesView: View {
     @Environment(AppState.self) private var state
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -180,7 +176,6 @@ struct CategoriesView: View {
     }
 }
 
-/// What "See All" and a genre open: one sort or filter of a library.
 struct BrowsePageView: View {
     let browse: Browse
 
@@ -190,8 +185,6 @@ struct BrowsePageView: View {
     }
 }
 
-/// A grid of a library's items, paged in as it scrolls, with Plex's sorts and filters and
-/// an A–Z index down the side while sorted by title.
 struct BrowseGridView: View {
     @Environment(AppState.self) private var state
     @Environment(PlayerRouter.self) private var router
@@ -265,7 +258,6 @@ struct BrowseGridView: View {
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                // Plex's filters: watched state, genre, decade, content rating, resolution.
                 Menu {
                     Picker("Show", selection: $model.filter) {
                         Text("All").tag(ItemQuery.Filter?.none)
@@ -322,7 +314,6 @@ struct BrowseGridView: View {
     }
 }
 
-/// A card that takes the width its grid column gives it.
 private struct GridCard: View {
     let item: BaseItem
     let style: CardStyle
@@ -335,7 +326,6 @@ private struct GridCard: View {
     }
 }
 
-/// Search as you type, across every library.
 struct SearchView: View {
     @Environment(AppState.self) private var state
 
@@ -351,7 +341,6 @@ struct SearchView: View {
         }
         .overlay {
             if search.query.trimmingCharacters(in: .whitespaces).isEmpty, !search.recent.isEmpty {
-                // Plex's recent searches, while nothing is typed: a tap searches again.
                 List {
                     Section {
                         ForEach(search.recent, id: \.self) { term in
@@ -387,6 +376,5 @@ struct SearchView: View {
             // Typed over or cleared: what was there before counts as searched for.
             if new.isEmpty, old.count >= 2 { search.remember(old) }
         }
-        .onAppear { search.client = state.client }
     }
 }

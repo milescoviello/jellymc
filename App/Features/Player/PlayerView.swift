@@ -1,13 +1,6 @@
 import AVKit
 import SwiftUI
 
-/// Full-screen video, the way Plex plays it: while it plays there is nothing over the
-/// picture but the subtitles. A tap brings the controls (close, the title, AirPlay,
-/// chapters, audio and subtitles, settings, play and pause, 10 s back and forward, the
-/// seek bar with the server's thumbnails), and they go again after a few seconds of
-/// playing. A double tap on either side skips 10 s, one in the middle or a pinch fills
-/// the screen or fits the whole picture.
-///
 /// The picture is still AVPlayerViewController's, with its own controls off: it keeps
 /// Picture in Picture on leaving the app, AirPlay and the lock screen's Now Playing.
 struct PlayerView: View {
@@ -25,12 +18,9 @@ struct PlayerView: View {
 
     @State private var controlsShown = false
     @State private var hideTask: Task<Void, Never>?
-    /// Where the seek bar is being dragged to, while it is.
     @State private var scrubbing: Double?
     @State private var panel: PlayerPanel?
     @State private var skipFlash: SkipFlash?
-    /// The skip button shows on its own for a few seconds when its segment begins, then
-    /// only with the controls.
     @State private var skipFresh = false
     @State private var skipFreshTask: Task<Void, Never>?
 
@@ -95,7 +85,6 @@ struct PlayerView: View {
             }
         }
         .onChange(of: session?.isPaused) { _, paused in
-            // Paused, the controls come up and stay; playing again, they go by themselves.
             if paused == true {
                 hideTask?.cancel()
                 withAnimation(.easeOut(duration: 0.2)) { controlsShown = true }
@@ -145,10 +134,6 @@ struct PlayerView: View {
         }
     }
 
-    // MARK: - Touches
-
-    /// Under the controls, over the picture: a tap shows or hides them, a double tap skips
-    /// or fills, a pinch fills or fits. Taps on the controls' empty space fall through to it.
     private var touchLayer: some View {
         GeometryReader { geometry in
             Color.clear
@@ -199,8 +184,6 @@ struct PlayerView: View {
         }
     }
 
-    /// The controls go after a few untouched seconds of playing: never while paused, while
-    /// the seek bar is held, or with a panel open.
     private func scheduleHide() {
         hideTask?.cancel()
         guard let session, !session.isPaused, session.error == nil, scrubbing == nil, panel == nil else { return }
@@ -211,10 +194,6 @@ struct PlayerView: View {
         }
     }
 
-    // MARK: - Subtitles
-
-    /// Subtitles the app draws: low while the controls are away, above the seek bar
-    /// while they are up.
     @ViewBuilder private var captions: some View {
         if let caption = engine.caption {
             VStack {
@@ -235,35 +214,26 @@ struct PlayerView: View {
         }
     }
 
-    // MARK: - Playing
-
     private func start(_ item: BaseItem, from start: Double?, audio: Int?, subtitle: Int?, version: String?, continuing: PlaybackSession.Continuation = .init()) {
-        guard let client = state.client else { return }
+        guard state.client != nil else { return }
         session?.stop()
         let session = PlaybackSession(
             item: item,
-            client: client,
             engine: engine,
             preferences: state.playbackPreferences(network: reachability.network),
-            segmentActions: state.preferences.segmentActions,
-            autoplayNext: state.preferences.autoplayNext,
+            sleepTimer: sleepTimer,
             continuing: continuing
         )
         session.onPlayNext = { next, continuing in
             self.start(next, from: 0, audio: nil, subtitle: nil, version: nil, continuing: continuing)
         }
         session.onFinished = { close() }
-        let timer = sleepTimer
-        session.stopsAtEnd = { timer.itemEnded() }
-        session.willStopAtEnd = { timer.choice == .endOfItem }
-        timer.onFire = { [weak session] in session?.setPaused(true) }
         self.session = session
 
         var tracks = (audio: audio, subtitle: subtitle)
         if audio == nil, subtitle == nil, let source = item.mediaSources?.first(where: { $0.id == version }) ?? item.mediaSources?.first {
             tracks = state.preferences.initialTracks(for: source, item: item)
         }
-        // A downloaded copy plays from the phone, with the server or without it.
         let local = state.downloads.localPlan(for: item.id, start: start ?? item.resumeSeconds)
         Task {
             await session.start(at: start, audioIndex: tracks.audio, subtitleIndex: tracks.subtitle, mediaSourceId: version, local: local)
@@ -276,17 +246,12 @@ struct PlayerView: View {
     }
 }
 
-// MARK: - Controls
-
-/// Everything a tap brings up. Its empty space takes no touches, so a tap there reaches
-/// the layer underneath and hides it all again.
 private struct PlayerControls: View {
     let session: PlaybackSession
     let sleepTimer: SleepTimer
     @Binding var scrubbing: Double?
     let close: () -> Void
     let open: (PlayerPanel) -> Void
-    /// Any control used: the controls stay a while longer.
     let touched: () -> Void
     let scrubbingChanged: (Bool) -> Void
 
@@ -421,8 +386,6 @@ private struct ControlButton: View {
     }
 }
 
-/// The seek bar: drag anywhere along it; the video moves when it is let go, with the
-/// server's thumbnail of the spot above the finger meanwhile.
 private struct Scrubber: View {
     let session: PlaybackSession
     @Binding var scrubbing: Double?
@@ -484,7 +447,6 @@ private struct Scrubber: View {
     }
 }
 
-/// One frame of the server's trickplay tiles.
 private struct TrickplayThumbnail: View {
     let preview: TrickplayPreview
     @State private var image: UIImage?
@@ -530,7 +492,6 @@ private final class TrickplayTiles {
     }
 }
 
-/// AirPlay's own picker, video devices first.
 private struct RoutePicker: UIViewRepresentable {
     func makeUIView(context: Context) -> AVRoutePickerView {
         let view = AVRoutePickerView()
@@ -543,7 +504,6 @@ private struct RoutePicker: UIViewRepresentable {
     func updateUIView(_ view: AVRoutePickerView, context: Context) {}
 }
 
-/// A double tap's "10 s", briefly, on the side it skipped.
 private struct SkipFlash: Equatable {
     let forward: Bool
     let id = UUID()
@@ -569,15 +529,11 @@ private struct SkipFlashView: View {
     }
 }
 
-// MARK: - Panels
-
 enum PlayerPanel: String, Identifiable {
     case tracks, settings, chapters
     var id: String { rawValue }
 }
 
-/// What the controls' buttons open, as a sheet: Plex's audio and subtitle lists, its
-/// playback settings (quality, speed, the sleep timer), and the chapters.
 private struct PlayerPanelView: View {
     let panel: PlayerPanel
     let session: PlaybackSession
@@ -709,19 +665,14 @@ private struct CheckRow: View {
     }
 }
 
-// MARK: - Over the picture
-
-/// The skip button, the countdown to the next episode, and errors, from the session.
 private struct Overlays: View {
     @Environment(AppState.self) private var state
     let session: PlaybackSession
-    /// The skip button: at its segment's start for a few seconds, then with the controls.
     let showsSkip: Bool
     let controlsVisible: Bool
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            // Fills the screen to place the rest, and takes no taps.
             Color.clear.allowsHitTesting(false)
 
             if showsSkip, let segment = session.skippable {
@@ -787,9 +738,6 @@ private struct Overlays: View {
     }
 }
 
-/// AVPlayerViewController for the picture only: Picture in Picture (including starting it
-/// when the app goes to the background), AirPlay and Now Playing. Its own controls are
-/// off; the app's are drawn over it.
 private struct SystemPlayer: UIViewControllerRepresentable {
     let player: AVPlayer
     let fill: Bool

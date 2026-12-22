@@ -12,7 +12,7 @@ use crate::observe::Observers;
 use crate::query::{Filter, ItemQuery, Sort};
 use crate::response_cache::ResponseCache;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Resolution {
     Uhd,
     Hd,
@@ -31,7 +31,8 @@ impl Resolution {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
 pub struct Narrowing {
     pub filter: Option<Filter>,
     pub genre: Option<String>,
@@ -40,7 +41,8 @@ pub struct Narrowing {
     pub resolution: Option<Resolution>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "PascalCase")]
 pub struct LibrarySnapshot {
     pub items: Vec<BaseItem>,
     pub total: Option<i64>,
@@ -432,7 +434,8 @@ impl GenresModel {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
+#[serde(rename_all = "PascalCase")]
 pub struct RecommendedSnapshot {
     pub rows: Vec<HomeRow>,
     pub is_loading: bool,

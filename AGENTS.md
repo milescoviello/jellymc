@@ -15,8 +15,8 @@ compiled by CI on pushes to `main` and `MM`.
 
 ## Rules
 
-- Logic lives in the shared core (`App/Core`) and is tested on Linux; views stay thin, because the iOS UI is only
-  verified on a device.
+- Logic lives in the shared core (`rust/crates/jellymc-core`; `App/Core` for the Swift Linux app until the switch)
+  and is tested on Linux; views stay thin, because the iOS UI is only verified on a device and in the simulator tour.
 - Develop against the throwaway server in `tools/testserver`, never a real one.
 - Self-hosted runners never run for pull requests: no `pull_request` trigger on a job with `runs-on: self-hosted`.
 - Server DTOs decode leniently and are tested against recorded 12.2 responses.
@@ -39,7 +39,7 @@ compiled by CI on pushes to `main` and `MM`.
 
 ## Rust port
 
-The Rust workspace is under `rust/`. The Swift apps remain the shipping apps until the switch.
+The Rust workspace is under `rust/`. The Swift Linux app remains the shipping Linux app until the switch.
 
 - `rust/crates/jellymc-core`: shared models, client, playback, realtime, downloads and stores; no UI types.
 - `rust/crates/jellymc-mpv`: libmpv and render API for the Linux app; Linux only.
@@ -47,6 +47,8 @@ The Rust workspace is under `rust/`. The Swift apps remain the shipping apps unt
 - `rust/crates/uniffi-bindgen`: Swift binding generation from the built library.
 - `rust/apps/jellymc-linux`: GTK 4 and libadwaita app, binary `jellymc`.
 - `tools/ios-core/build.sh`: simulator and device libraries plus `App/Generated/JellymcFFI`.
+- `App/Bridge`: the iPhone app's Swift types over the Rust core, under the names the screens use, plus the Keychain, background download and AVPlayer bridges. The iPhone target leaves out the `App/Core` files these replace.
+- `UITests`: a simulator tour of the iPhone app against `tools/testserver`.
 
 State has snapshot getters and change subscriptions. The GTK main loop and Swift callbacks listen; nothing heavy runs on the UI thread.
 

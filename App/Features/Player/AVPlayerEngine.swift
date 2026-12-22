@@ -224,8 +224,8 @@ final class AVPlayerEngine: PlayerEngine {
             let parsed = Captions(parsing: String(decoding: data, as: UTF8.self))
             self.captions = parsed
             self.updateCaption(self.player.currentTime().seconds)
-            let first = parsed.cues.first.map { Ticks.clock($0.start) } ?? "none"
-            await Diagnostics.shared.record("player", "\(label): \(parsed.cues.count) lines, the first at \(first)")
+            let first = parsed.firstStart.map(Ticks.clock) ?? "none"
+            await Diagnostics.shared.record("player", "\(label): \(parsed.count) lines, the first at \(first)")
         }
     }
 
