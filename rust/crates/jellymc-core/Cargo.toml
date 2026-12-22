@@ -14,8 +14,9 @@ uuid = { version = "1", features = ["v4"] }
 regex = "1"
 url = "2"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
-tokio = { version = "1", features = ["sync", "time", "rt", "macros"] }
-futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
+tokio = { version = "1", features = ["sync", "time", "rt", "macros", "fs", "io-util"] }
+futures-util = { version = "0.3", default-features = false, features = ["alloc", "sink"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
 
 [dev-dependencies]
 tempfile = "3"

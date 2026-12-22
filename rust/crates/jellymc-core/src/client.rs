@@ -769,6 +769,14 @@ impl JellyfinClient {
         ))
     }
 
+    pub async fn fetch(&self, url: &Url) -> Option<Vec<u8>> {
+        let response = self.http.get(url.clone()).timeout(DEFAULT_TIMEOUT).send().await.ok()?;
+        if response.status().as_u16() != 200 {
+            return None;
+        }
+        response.bytes().await.ok().map(|data| data.to_vec())
+    }
+
     pub fn user_query(&self, mut extra: Query) -> Query {
         if let Some(user_id) = &self.user_id {
             extra.insert("userId".into(), user_id.clone());

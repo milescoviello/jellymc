@@ -39,6 +39,29 @@ pub fn remaining(seconds: f64) -> String {
     format!("{} left", runtime(seconds))
 }
 
+pub fn byte_count(bytes: i64) -> String {
+    if bytes == 0 {
+        return "Zero KB".into();
+    }
+    let size = bytes.unsigned_abs() as f64;
+    let sign = if bytes < 0 { "-" } else { "" };
+    let trimmed = |value: f64, places: usize| {
+        let text = format!("{value:.places$}");
+        if text.contains('.') {
+            text.trim_end_matches('0').trim_end_matches('.').to_string()
+        } else {
+            text
+        }
+    };
+    match size {
+        size if size < 1_000.0 => format!("{bytes} byte{}", if size == 1.0 { "" } else { "s" }),
+        size if size < 1e6 => format!("{sign}{} KB", trimmed(size / 1e3, 0)),
+        size if size < 1e9 => format!("{sign}{} MB", trimmed(size / 1e6, 1)),
+        size if size < 1e12 => format!("{sign}{} GB", trimmed(size / 1e9, 2)),
+        size => format!("{sign}{} TB", trimmed(size / 1e12, 2)),
+    }
+}
+
 pub fn parse_date(value: &str) -> Option<DateTime<Utc>> {
     let mut text = value.to_string();
     if !text.ends_with('Z')
@@ -133,6 +156,18 @@ mod tests {
         assert_eq!(format_date(&date), "2026-10-18T19:12:34.123Z");
         let early = parse_date("0001-01-01T00:00:00.0000000Z").unwrap();
         assert_eq!(format_date(&early), "0001-01-01T00:00:00.000Z");
+    }
+
+    #[test]
+    fn sizes_read_like_the_files_app() {
+        assert_eq!(byte_count(0), "Zero KB");
+        assert_eq!(byte_count(1), "1 byte");
+        assert_eq!(byte_count(512), "512 bytes");
+        assert_eq!(byte_count(1_500), "2 KB");
+        assert_eq!(byte_count(1_500_000), "1.5 MB");
+        assert_eq!(byte_count(42_000_000), "42 MB");
+        assert_eq!(byte_count(1_234_567_890), "1.23 GB");
+        assert_eq!(byte_count(3_600_000_000), "3.6 GB");
     }
 
     #[test]

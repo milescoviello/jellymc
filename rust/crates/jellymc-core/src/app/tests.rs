@@ -15,11 +15,16 @@ fn fixture() -> Fixture {
     let paths = Paths::new(temp.path().join("data"), temp.path().join("cache"));
     paths.bootstrap().unwrap();
     let secrets = Arc::new(FileSecrets::new(paths.root.clone()));
+    let downloader = Arc::new(crate::downloads::http::HttpDownloader::new(
+        paths.root.join("downloads"),
+        Handle::current(),
+    ));
     let services = AppServices {
         paths,
         device: DeviceIdentity::new("Test", "device-1", "0.1.0"),
         secrets: secrets.clone(),
         diagnostics: Arc::new(Diagnostics::new()),
+        downloader,
     };
     Fixture {
         app: AppState::new(services, Handle::current()),
@@ -342,4 +347,108 @@ async fn home_and_away_pick_their_own_quality() {
         fixture.app.playback_preferences(NetworkKind::Cellular),
         preferences.remote_playback
     );
+}
+
+fn messages_server(request: &Request) -> crate::test_server::Reply {
+    match (request.method.as_str(), request.path.as_str()) {
+        ("GET", "/Items/x") => json(200, r#"{"Id":"x","Name":"Comet"}"#),
+        _ => server(request, None, true),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn another_device_can_ask_this_one_to_play() {
+    let live = TestServer::start(messages_server).await;
+    let fixture = fixture();
+    secrets::save_session(fixture.secrets.as_ref(), &stored(vec![live.address.clone()])).unwrap();
+    fixture.app.restore().await;
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let log = asked.clone();
+    fixture
+        .app
+        .on_remote_play(move |item, request| log.lock().unwrap().push((item.id, request.start())));
+    let play = |command: &str| {
+        ServerMessage::Play(RemotePlay {
+            item_ids: Some(vec!["x".into()]),
+            play_command: Some(command.into()),
+            start_position_ticks: Some(600_000_000),
+            ..Default::default()
+        })
+    };
+    fixture.app.handle(play("PlayShuffle"));
+    fixture.app.handle(play("PlayNow"));
+    eventually(|| !asked.lock().unwrap().is_empty()).await;
+    assert_eq!(*asked.lock().unwrap(), [("x".to_string(), Some(60.0))]);
+    assert!(fixture.app.diagnostics().text().contains("asked to play Comet"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn messages_and_platform_commands_reach_the_app() {
+    let fixture = fixture();
+    let shown = Arc::new(Mutex::new(Vec::new()));
+    let log = shown.clone();
+    fixture
+        .app
+        .on_remote_message(move |header, text| log.lock().unwrap().push(format!("{header}: {text}")));
+    let commands = Arc::new(Mutex::new(Vec::new()));
+    let log = commands.clone();
+    fixture
+        .app
+        .on_remote_command(move |command| log.lock().unwrap().push(command.name));
+    let command = |name: &str, arguments: &[(&str, &str)]| {
+        ServerMessage::Command(RemoteCommand {
+            name: name.into(),
+            arguments: Some(
+                arguments
+                    .iter()
+                    .map(|(key, value)| (key.to_string(), value.to_string()))
+                    .collect(),
+            ),
+        })
+    };
+    fixture.app.handle(command(
+        "DisplayMessage",
+        &[("Header", "Hi"), ("Text", "From the phone")],
+    ));
+    fixture.app.handle(command("ToggleFullscreen", &[]));
+    fixture.app.handle(command("SetAudioStreamIndex", &[("Index", "2")]));
+    assert_eq!(*shown.lock().unwrap(), ["Hi: From the phone"]);
+    assert_eq!(*commands.lock().unwrap(), ["ToggleFullscreen"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn changes_on_the_server_have_the_pages_reload() {
+    let live = TestServer::start(messages_server).await;
+    let fixture = fixture();
+    secrets::save_session(fixture.secrets.as_ref(), &stored(vec![live.address.clone()])).unwrap();
+    fixture.app.restore().await;
+    let before = fixture.app.snapshot().data_generation;
+    fixture.app.handle(ServerMessage::LibraryChanged);
+    fixture.app.handle(ServerMessage::LibraryChanged);
+    let app = fixture.app.clone();
+    eventually(|| app.snapshot().data_generation == before + 1).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(fixture.app.snapshot().data_generation, before + 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_accounts_password_turns_a_forgotten_pin_off() {
+    let live = TestServer::start(messages_server).await;
+    let fixture = fixture();
+    secrets::save_session(fixture.secrets.as_ref(), &stored(vec![live.address.clone()])).unwrap();
+    fixture.app.restore().await;
+    fixture.app.lock().set_pin("2580");
+    fixture.app.unlock_with_password("secret").await.unwrap();
+    assert!(!fixture.app.lock().snapshot().is_enabled);
+    assert_eq!(fixture.app.snapshot().session.unwrap().token, "new-token");
+    assert!(
+        fixture
+            .app
+            .client()
+            .unwrap()
+            .authorization()
+            .contains(r#"Token="new-token""#)
+    );
+    let sent = &live.find("POST", "/Users/AuthenticateByName")[0];
+    assert_eq!(sent.json()["Username"], "viewer");
 }
