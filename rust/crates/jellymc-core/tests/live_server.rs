@@ -1,5 +1,6 @@
 use chrono::Utc;
 use jellymc_core::client::{DETAIL_FIELDS, DeviceIdentity, JellyfinClient, Query};
+use jellymc_core::home;
 use jellymc_core::json;
 use jellymc_core::models::{BaseItem, ItemKind};
 use jellymc_core::playback::{PlanRequest, PlayMethod, PlaybackInfoRequest, PlaybackPlan, PlaybackReport};
@@ -177,4 +178,40 @@ async fn the_socket_hears_the_server() {
             .any(|message| matches!(message, ServerMessage::ForceKeepAlive { .. }))
     );
     realtime.disconnect();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs tools/testserver and JELLYMC_TEST_SERVER"]
+async fn home_rows_and_segments() {
+    let _serial = SIGN_IN.lock().await;
+    let client = sign_in().await;
+    let views = client.user_views().await.unwrap();
+    let kinds: Vec<&str> = views
+        .iter()
+        .filter_map(|view| view.collection_type.as_deref())
+        .collect();
+    assert!(kinds.contains(&"movies") && kinds.contains(&"tvshows"), "{kinds:?}");
+    assert!(
+        views
+            .iter()
+            .filter(|view| home::is_shown(view))
+            .all(|view| view.collection_type.as_deref() != Some("music"))
+    );
+    for view in &views {
+        client.latest(&view.id, 20).await.unwrap();
+    }
+    client.next_up(None, None, 24).await.unwrap();
+    client.resume(None, 24, "Video").await.unwrap();
+    let sintel = movie("Sintel", &client).await;
+    assert!(client.media_segments(&sintel.id).await.unwrap().is_empty());
+
+    let cache = tempfile::tempdir().unwrap();
+    let model = home::HomeModel::new(
+        cache.path(),
+        std::sync::Arc::new(jellymc_core::diagnostics::Diagnostics::new()),
+    );
+    model.load(&client, true).await;
+    let snapshot = model.snapshot();
+    assert!(snapshot.error.is_none(), "{:?}", snapshot.error);
+    assert!(snapshot.rows.iter().any(|row| row.id.starts_with("added-")));
 }

@@ -8,6 +8,7 @@ use tokio::task::JoinHandle;
 use crate::client::{DeviceIdentity, ErrorKind, JellyfinClient, JellyfinError, Result};
 use crate::diagnostics::Diagnostics;
 use crate::downloads::{DownloadStore, Downloader};
+use crate::home::HomeModel;
 use crate::json;
 use crate::lock::AppLock;
 use crate::models::BaseItem;
@@ -18,6 +19,7 @@ use crate::preferences::{NetworkKind, PlaybackPreferences, Preferences, Shared};
 use crate::realtime::{Realtime, RemoteCommand, RemotePlay, ServerMessage};
 use crate::remote::RemoteControl;
 use crate::response_cache::ResponseCache;
+use crate::search::SearchModel;
 use crate::secrets::{self, SecretStore, StoredSession};
 use crate::session::{NowPlaying, PlaybackContext};
 
@@ -91,6 +93,8 @@ pub struct AppState {
     remote: Arc<RemoteControl>,
     lock: Arc<AppLock>,
     downloads: Arc<DownloadStore>,
+    home: Arc<HomeModel>,
+    search: Arc<SearchModel>,
     inner: Mutex<Inner>,
     observers: Observers,
     on_remote_play: Hook<RemotePlayHook>,
@@ -114,7 +118,11 @@ impl AppState {
             services.diagnostics.clone(),
             runtime.clone(),
         );
+        let home = Arc::new(HomeModel::new(&services.paths.cache, services.diagnostics.clone()));
+        let search = SearchModel::new(services.paths.root.join("recent-searches.json"), runtime.clone());
         let app = Arc::new(Self {
+            home,
+            search,
             services,
             runtime,
             outbox,
@@ -169,6 +177,22 @@ impl AppState {
 
     pub fn downloads(&self) -> &Arc<DownloadStore> {
         &self.downloads
+    }
+
+    pub fn home(&self) -> &Arc<HomeModel> {
+        &self.home
+    }
+
+    pub fn search(&self) -> &Arc<SearchModel> {
+        &self.search
+    }
+
+    pub fn paths(&self) -> &Paths {
+        &self.services.paths
+    }
+
+    pub fn runtime(&self) -> &Handle {
+        &self.runtime
     }
 
     pub fn on_remote_play(&self, hook: impl Fn(BaseItem, RemotePlay) + Send + Sync + 'static) {
@@ -300,6 +324,7 @@ impl AppState {
                 Err(_) => {}
             }
             self.persist(&stored);
+            let was_offline = self.snapshot().is_offline;
             self.change(|inner| {
                 inner.client = Some(client.clone());
                 inner.snapshot.session = Some(stored);
@@ -313,7 +338,11 @@ impl AppState {
                     info.version.as_deref().unwrap_or("")
                 ),
             );
-            self.connected(client).await;
+            self.connected(client.clone()).await;
+            if was_offline {
+                let home = self.home.clone();
+                self.runtime.spawn(async move { home.load(&client, true).await });
+            }
             return;
         }
         self.realtime.disconnect();
@@ -470,6 +499,7 @@ impl AppState {
             client.logout().await;
         }
         self.realtime.disconnect();
+        self.search.set_client(None);
         if let Err(error) = secrets::clear_session(self.services.secrets.as_ref()) {
             self.record("session", &format!("could not forget the session: {error}"));
         }
@@ -485,6 +515,7 @@ impl AppState {
             inner.client = None;
             inner.snapshot.phase = Phase::SignedOut;
         });
+        self.home.reset();
     }
 
     async fn connected(self: &Arc<Self>, client: JellyfinClient) {
@@ -495,6 +526,7 @@ impl AppState {
         let roaming = client.clone();
         self.runtime
             .spawn(async move { app.pull_roaming_settings(&roaming).await });
+        self.search.set_client(Some(client.clone()));
         self.downloads.connect(Some(client.clone()));
         self.realtime.connect(client.clone());
         self.outbox.flush(&client, &self.services.diagnostics).await;
@@ -590,7 +622,7 @@ impl AppState {
             return;
         };
         let _ = client.set_played(played, &item.id).await;
-        self.changed_here();
+        self.changed_here().await;
     }
 
     pub async fn remove_from_continue_watching(&self, item: &BaseItem) {
@@ -605,7 +637,7 @@ impl AppState {
         let _ = client
             .set_position(0.0, Some(item.is_played()), last_played, &item.id)
             .await;
-        self.changed_here();
+        self.changed_here().await;
     }
 
     pub async fn load_playlists(&self) {
@@ -637,11 +669,19 @@ impl AppState {
         }
         let _ = client.create_playlist(name, std::slice::from_ref(&item.id)).await;
         self.load_playlists().await;
-        self.changed_here();
+        self.changed_here().await;
     }
 
-    fn changed_here(&self) {
+    async fn changed_here(&self) {
+        if let Some(client) = self.client() {
+            self.home.load(&client, true).await;
+        }
         self.change(|inner| inner.snapshot.data_generation += 1);
+    }
+
+    pub async fn playback_ended(&self) {
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        self.changed_here().await;
     }
 
     pub fn playback_preferences(&self, network: NetworkKind) -> PlaybackPreferences {
@@ -762,7 +802,7 @@ impl AppState {
                 return;
             }
             app.record("realtime", "changed on the server; reloading");
-            app.changed_here();
+            app.changed_here().await;
         });
         if let Some(previous) = self.inner.lock().unwrap().refresh.replace(task) {
             previous.abort();

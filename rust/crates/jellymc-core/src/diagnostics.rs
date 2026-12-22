@@ -242,7 +242,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn unsent_log_is_scrubbed_and_acknowledged_by_bytes() {
+    fn keeps_what_is_unsent_until_it_is_sent() {
         let temp = tempfile::tempdir().unwrap();
         let log = Diagnostics::new();
         log.record("startup", "before there is anywhere to keep it");
@@ -264,7 +264,7 @@ mod tests {
     }
 
     #[test]
-    fn document_says_reason_and_entry_count() {
+    fn a_sent_log_says_why_and_how_much() {
         let document = LogUploader::document("a video was closed", "jellymc 0.1", "a\nb\n");
         assert!(
             document.starts_with(
