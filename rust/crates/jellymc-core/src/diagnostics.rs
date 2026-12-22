@@ -8,6 +8,7 @@ use chrono::{DateTime, Utc};
 use regex::Regex;
 use uuid::Uuid;
 
+use crate::client::{JellyfinClient, JellyfinError};
 use crate::paths::write_atomic;
 
 const ENTRY_LIMIT: usize = 400;
@@ -169,7 +170,13 @@ pub fn scrub(text: &str) -> String {
 }
 
 pub trait LogDocumentSender {
-    fn send_log(&self, document: &str) -> Result<(), String>;
+    fn send_log(&self, document: &str) -> impl Future<Output = Result<(), JellyfinError>> + Send;
+}
+
+impl LogDocumentSender for JellyfinClient {
+    fn send_log(&self, document: &str) -> impl Future<Output = Result<(), JellyfinError>> + Send {
+        JellyfinClient::send_log(self, document)
+    }
 }
 
 pub struct LogUploader {
@@ -189,7 +196,13 @@ impl LogUploader {
         }
     }
 
-    pub fn send(&self, reason: &str, header: &str, client: &dyn LogDocumentSender, diagnostics: &Diagnostics) -> bool {
+    pub async fn send(
+        &self,
+        reason: &str,
+        header: &str,
+        client: &impl LogDocumentSender,
+        diagnostics: &Diagnostics,
+    ) -> bool {
         if self.sending.swap(true, Ordering::AcqRel) {
             return false;
         }
@@ -198,7 +211,7 @@ impl LogUploader {
             return false;
         };
         let document = Self::document(reason, header, &unsent.text);
-        match client.send_log(&document) {
+        match client.send_log(&document).await {
             Ok(()) => {
                 diagnostics.mark_sent(unsent.bytes);
                 true
@@ -270,21 +283,28 @@ mod tests {
     }
 
     impl LogDocumentSender for Sender {
-        fn send_log(&self, _document: &str) -> Result<(), String> {
-            if self.fail { Err("offline".into()) } else { Ok(()) }
+        fn send_log(&self, _document: &str) -> impl Future<Output = Result<(), JellyfinError>> + Send {
+            let fail = self.fail;
+            async move {
+                if fail {
+                    Err(JellyfinError::new(crate::client::ErrorKind::Transport, "offline"))
+                } else {
+                    Ok(())
+                }
+            }
         }
     }
 
-    #[test]
-    fn failed_upload_keeps_the_log() {
+    #[tokio::test]
+    async fn failed_upload_keeps_the_log() {
         let temp = tempfile::tempdir().unwrap();
         let log = Diagnostics::new();
         log.persist(temp.path()).unwrap();
         log.record("playback", "one");
         let uploader = LogUploader::new();
-        assert!(!uploader.send("test", "header", &Sender { fail: true }, &log));
+        assert!(!uploader.send("test", "header", &Sender { fail: true }, &log).await);
         assert!(log.unsent().is_some());
-        assert!(uploader.send("test", "header", &Sender { fail: false }, &log));
+        assert!(uploader.send("test", "header", &Sender { fail: false }, &log).await);
         assert!(log.unsent().is_none());
     }
 }
