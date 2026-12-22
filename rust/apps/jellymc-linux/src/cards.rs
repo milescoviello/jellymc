@@ -65,8 +65,8 @@ impl Card {
         count.set_can_target(false);
         picture.root.add_overlay(&count);
 
-        let title = widgets::ellipsized(widgets::label("", &["card-title"]));
-        let subtitle = widgets::ellipsized(widgets::label("", &["dim-label", "caption"]));
+        let title = widgets::card_text(widgets::label("", &["card-title"]));
+        let subtitle = widgets::card_text(widgets::label("", &["dim-label", "caption"]));
         let content = widgets::vbox(
             4,
             &[
@@ -336,7 +336,7 @@ pub fn cast_row(people: &[Person], client: &JellyfinClient, open: Activate) -> g
                     &["card-title"],
                 ))
                 .upcast_ref(),
-                widgets::ellipsized(widgets::label(&role, &["dim-label", "caption"])).upcast_ref(),
+                widgets::card_text(widgets::label(&role, &["dim-label", "caption"])).upcast_ref(),
             ],
         );
         card.set_size_request(112, -1);

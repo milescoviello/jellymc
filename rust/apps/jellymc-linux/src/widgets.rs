@@ -13,6 +13,11 @@ pub fn label(text: &str, classes: &[&str]) -> gtk::Label {
 
 pub fn ellipsized(label: gtk::Label) -> gtk::Label {
     label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    label
+}
+
+pub fn card_text(label: gtk::Label) -> gtk::Label {
+    let label = ellipsized(label);
     label.set_max_width_chars(1);
     label
 }

@@ -59,3 +59,18 @@ tools/testserver/up.sh           # Jellyfin 12.2 in Docker on :8096, first-run w
 ```
 
 Credentials are `jellymc` / `jellymc`. Data lives in `~/.local/share/jellymc-testserver`.
+
+`tools/testserver/up.sh` takes `JELLYMC_TESTSERVER_PORT` to run beside another Jellyfin.
+
+## Rust port
+
+The Rust workspace in `rust/` is built beside the Swift apps until the switch. The Linux app needs gtk4 4.12 or newer, libadwaita 1.7 or newer and `libmpv`.
+
+```sh
+cd rust
+cargo run -p jellymc-linux       # the desktop app, binary `jellymc`
+cargo test --workspace           # the core against a fake server and recorded fixtures
+JELLYMC_TEST_SERVER=http://localhost:8096 cargo test -p jellymc-core --test live_server -- --ignored
+```
+
+`JELLYMC_MPV_LOG=v` shows mpv's own log, and `JELLYMC_MPV_IPC=/path` opens mpv's JSON IPC socket, as in the Swift app.
