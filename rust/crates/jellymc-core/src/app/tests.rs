@@ -315,6 +315,20 @@ async fn signing_out_tells_the_server_and_clears_the_cache() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn what_was_watched_offline_goes_up_at_connect() {
+    let live = TestServer::start(|request| server(request, None, true)).await;
+    let fixture = fixture();
+    secrets::save_session(fixture.secrets.as_ref(), &stored(vec![live.address.clone()])).unwrap();
+    fixture.app.outbox().add("film", 120.0, 1000.0);
+    fixture.app.restore().await;
+    assert_eq!(live.find("POST", "/UserItems/film/UserData").len(), 1);
+    assert!(fixture.app.outbox().entries().is_empty());
+    let context = fixture.app.playback_context().unwrap();
+    assert_eq!(context.client.base_url, live.address);
+    assert!(fixture.app.now_playing().current().is_none());
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn home_and_away_pick_their_own_quality() {
     let fixture = fixture();
     secrets::save_session(fixture.secrets.as_ref(), &stored(vec![closed_address().await])).unwrap();

@@ -9,10 +9,12 @@ use crate::client::{DeviceIdentity, ErrorKind, JellyfinClient, JellyfinError, Re
 use crate::diagnostics::Diagnostics;
 use crate::models::BaseItem;
 use crate::observe::Observers;
+use crate::outbox::Outbox;
 use crate::paths::Paths;
 use crate::preferences::{NetworkKind, PlaybackPreferences, Preferences, Shared};
 use crate::response_cache::ResponseCache;
 use crate::secrets::{self, SecretStore, StoredSession};
+use crate::session::{NowPlaying, PlaybackContext};
 
 const FIRST_RETRY_SECONDS: f64 = 15.0;
 const LONGEST_RETRY_SECONDS: f64 = 300.0;
@@ -71,6 +73,8 @@ struct Inner {
 pub struct AppState {
     services: AppServices,
     runtime: Handle,
+    outbox: Arc<Outbox>,
+    now_playing: Arc<NowPlaying>,
     inner: Mutex<Inner>,
     observers: Observers,
 }
@@ -78,9 +82,12 @@ pub struct AppState {
 impl AppState {
     pub fn new(services: AppServices, runtime: Handle) -> Arc<Self> {
         let preferences = Preferences::load(&services.paths.preferences_file());
+        let outbox = Arc::new(Outbox::load(services.paths.root.join("outbox.json")));
         Arc::new(Self {
             services,
             runtime,
+            outbox,
+            now_playing: Arc::new(NowPlaying::default()),
             inner: Mutex::new(Inner {
                 snapshot: AppSnapshot {
                     phase: Phase::Starting,
@@ -108,6 +115,24 @@ impl AppState {
 
     pub fn diagnostics(&self) -> &Arc<Diagnostics> {
         &self.services.diagnostics
+    }
+
+    pub fn outbox(&self) -> &Arc<Outbox> {
+        &self.outbox
+    }
+
+    pub fn now_playing(&self) -> &Arc<NowPlaying> {
+        &self.now_playing
+    }
+
+    pub fn playback_context(&self) -> Option<PlaybackContext> {
+        Some(PlaybackContext {
+            client: self.client()?,
+            outbox: self.outbox.clone(),
+            diagnostics: self.services.diagnostics.clone(),
+            runtime: self.runtime.clone(),
+            now_playing: self.now_playing.clone(),
+        })
     }
 
     pub fn snapshot(&self) -> AppSnapshot {
@@ -367,6 +392,7 @@ impl AppState {
         let roaming = client.clone();
         self.runtime
             .spawn(async move { app.pull_roaming_settings(&roaming).await });
+        self.outbox.flush(&client, &self.services.diagnostics).await;
         client
             .register_capabilities(&["Video".to_string()], &remote_commands())
             .await;
