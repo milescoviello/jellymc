@@ -94,6 +94,25 @@ pub mod date_option {
     }
 }
 
+pub mod date {
+    use super::*;
+
+    pub fn deserialize<'de, D>(deserializer: D) -> Result<DateTime<Utc>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let text = String::deserialize(deserializer)?;
+        parse_date(&text).ok_or_else(|| serde::de::Error::custom(format!("not a date: {text}")))
+    }
+
+    pub fn serialize<S>(value: &DateTime<Utc>, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        serializer.serialize_str(&format_date(value))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,16 +1,21 @@
 pub mod app;
 pub mod artwork;
+pub mod captions;
 pub mod client;
 pub mod device_info;
 pub mod diagnostics;
 pub mod json;
 pub mod models;
 pub mod observe;
+pub mod outbox;
 pub mod paths;
 pub mod playback;
 pub mod preferences;
+pub mod profiles;
 pub mod query;
 pub mod response_cache;
 pub mod secrets;
+pub mod session;
+pub mod sleep_timer;
 #[cfg(test)]
 mod test_server;

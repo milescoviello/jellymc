@@ -11,7 +11,8 @@ set -euo pipefail
 DATA="${JELLYMC_TESTSERVER:-$HOME/.local/share/jellymc-testserver}"
 IMAGE="${JELLYMC_TESTSERVER_IMAGE:-jellyfin/jellyfin:latest}"
 NAME=jellymc-testserver
-URL=http://localhost:8096
+PORT="${JELLYMC_TESTSERVER_PORT:-8096}"
+URL="http://localhost:$PORT"
 USER_NAME=jellymc
 PASSWORD=jellymc
 AUTH='MediaBrowser Client="jellymc-setup", Device="testserver", DeviceId="jellymc-testserver-setup", Version="1"'
@@ -21,7 +22,7 @@ mkdir -p "$DATA"/{config,cache,media}
 if ! docker container inspect "$NAME" >/dev/null 2>&1; then
     docker run -d --name "$NAME" \
         --user "$(id -u):$(id -g)" \
-        -p 8096:8096 \
+        -p "$PORT:8096" \
         -v "$DATA/config:/config" -v "$DATA/cache:/cache" -v "$DATA/media:/media:ro" \
         "$IMAGE" >/dev/null
 elif [ "$(docker container inspect -f '{{.State.Running}}' "$NAME")" != true ]; then
