@@ -6,6 +6,7 @@ use jellymc_core::playback::{PlanRequest, PlayMethod, PlaybackInfoRequest, Playb
 use jellymc_core::preferences::PlaybackPreferences;
 use jellymc_core::profiles::{self, PlayerKind};
 use jellymc_core::query::ItemQuery;
+use jellymc_core::realtime::{Realtime, ServerMessage};
 use reqwest::Method;
 use tokio::sync::Mutex;
 
@@ -148,4 +149,32 @@ async fn the_server_takes_our_reports() {
         )
         .await
         .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs tools/testserver and JELLYMC_TEST_SERVER"]
+async fn the_socket_hears_the_server() {
+    let _serial = SIGN_IN.lock().await;
+    let client = sign_in().await;
+    let diagnostics = std::sync::Arc::new(jellymc_core::diagnostics::Diagnostics::new());
+    let realtime = Realtime::new(tokio::runtime::Handle::current(), diagnostics.clone());
+    let heard = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let log = heard.clone();
+    realtime.on_message(move |message| log.lock().unwrap().push(message));
+    realtime.connect(client);
+    for _ in 0..100 {
+        if realtime.is_connected() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert!(realtime.is_connected(), "{}", diagnostics.text());
+    assert!(
+        heard
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|message| matches!(message, ServerMessage::ForceKeepAlive { .. }))
+    );
+    realtime.disconnect();
 }

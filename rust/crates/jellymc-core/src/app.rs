@@ -7,11 +7,16 @@ use tokio::task::JoinHandle;
 
 use crate::client::{DeviceIdentity, ErrorKind, JellyfinClient, JellyfinError, Result};
 use crate::diagnostics::Diagnostics;
+use crate::downloads::{DownloadStore, Downloader};
+use crate::json;
+use crate::lock::AppLock;
 use crate::models::BaseItem;
 use crate::observe::Observers;
 use crate::outbox::Outbox;
 use crate::paths::Paths;
 use crate::preferences::{NetworkKind, PlaybackPreferences, Preferences, Shared};
+use crate::realtime::{Realtime, RemoteCommand, RemotePlay, ServerMessage};
+use crate::remote::RemoteControl;
 use crate::response_cache::ResponseCache;
 use crate::secrets::{self, SecretStore, StoredSession};
 use crate::session::{NowPlaying, PlaybackContext};
@@ -58,7 +63,13 @@ pub struct AppServices {
     pub device: DeviceIdentity,
     pub secrets: Arc<dyn SecretStore>,
     pub diagnostics: Arc<Diagnostics>,
+    pub downloader: Arc<dyn Downloader>,
 }
+
+type Hook<T> = Mutex<Option<Arc<T>>>;
+type RemotePlayHook = dyn Fn(BaseItem, RemotePlay) + Send + Sync;
+type RemoteMessageHook = dyn Fn(String, String) + Send + Sync;
+type RemoteCommandHook = dyn Fn(RemoteCommand) + Send + Sync;
 
 struct Inner {
     snapshot: AppSnapshot,
@@ -68,6 +79,7 @@ struct Inner {
     retry_delay: f64,
     retry: Option<JoinHandle<()>>,
     roaming_save: Option<JoinHandle<()>>,
+    refresh: Option<JoinHandle<()>>,
 }
 
 pub struct AppState {
@@ -75,19 +87,45 @@ pub struct AppState {
     runtime: Handle,
     outbox: Arc<Outbox>,
     now_playing: Arc<NowPlaying>,
+    realtime: Arc<Realtime>,
+    remote: Arc<RemoteControl>,
+    lock: Arc<AppLock>,
+    downloads: Arc<DownloadStore>,
     inner: Mutex<Inner>,
     observers: Observers,
+    on_remote_play: Hook<RemotePlayHook>,
+    on_remote_message: Hook<RemoteMessageHook>,
+    on_remote_command: Hook<RemoteCommandHook>,
 }
 
 impl AppState {
     pub fn new(services: AppServices, runtime: Handle) -> Arc<Self> {
         let preferences = Preferences::load(&services.paths.preferences_file());
         let outbox = Arc::new(Outbox::load(services.paths.root.join("outbox.json")));
-        Arc::new(Self {
+        let realtime = Realtime::new(runtime.clone(), services.diagnostics.clone());
+        let remote = RemoteControl::new(runtime.clone(), services.diagnostics.clone());
+        let lock = Arc::new(AppLock::new(
+            services.secrets.clone(),
+            services.paths.root.join("app-lock.json"),
+        ));
+        let downloads = DownloadStore::new(
+            services.paths.root.join("downloads"),
+            services.downloader.clone(),
+            services.diagnostics.clone(),
+            runtime.clone(),
+        );
+        let app = Arc::new(Self {
             services,
             runtime,
             outbox,
             now_playing: Arc::new(NowPlaying::default()),
+            realtime,
+            remote,
+            lock,
+            downloads,
+            on_remote_play: Mutex::default(),
+            on_remote_message: Mutex::default(),
+            on_remote_command: Mutex::default(),
             inner: Mutex::new(Inner {
                 snapshot: AppSnapshot {
                     phase: Phase::Starting,
@@ -104,9 +142,45 @@ impl AppState {
                 retry_delay: FIRST_RETRY_SECONDS,
                 retry: None,
                 roaming_save: None,
+                refresh: None,
             }),
             observers: Observers::default(),
-        })
+        });
+        let weak = Arc::downgrade(&app);
+        app.realtime.on_message(move |message| {
+            if let Some(app) = weak.upgrade() {
+                app.handle(message);
+            }
+        });
+        app
+    }
+
+    pub fn realtime(&self) -> &Arc<Realtime> {
+        &self.realtime
+    }
+
+    pub fn remote(&self) -> &Arc<RemoteControl> {
+        &self.remote
+    }
+
+    pub fn lock(&self) -> &Arc<AppLock> {
+        &self.lock
+    }
+
+    pub fn downloads(&self) -> &Arc<DownloadStore> {
+        &self.downloads
+    }
+
+    pub fn on_remote_play(&self, hook: impl Fn(BaseItem, RemotePlay) + Send + Sync + 'static) {
+        *self.on_remote_play.lock().unwrap() = Some(Arc::new(hook));
+    }
+
+    pub fn on_remote_message(&self, hook: impl Fn(String, String) + Send + Sync + 'static) {
+        *self.on_remote_message.lock().unwrap() = Some(Arc::new(hook));
+    }
+
+    pub fn on_remote_command(&self, hook: impl Fn(RemoteCommand) + Send + Sync + 'static) {
+        *self.on_remote_command.lock().unwrap() = Some(Arc::new(hook));
     }
 
     pub fn device(&self) -> &DeviceIdentity {
@@ -242,6 +316,7 @@ impl AppState {
             self.connected(client).await;
             return;
         }
+        self.realtime.disconnect();
         let delay = {
             let mut inner = self.inner.lock().unwrap();
             inner.snapshot.is_offline = true;
@@ -321,6 +396,33 @@ impl AppState {
         Err(last_error)
     }
 
+    pub async fn unlock_with_password(self: &Arc<Self>, password: &str) -> Result<()> {
+        let (Some(mut stored), Some(client)) = (self.snapshot().session, self.client()) else {
+            return Err(JellyfinError::new(ErrorKind::Http(401), "Not signed in."));
+        };
+        let probe = JellyfinClient::new(client.base_url.clone(), self.services.device.clone());
+        let result = probe
+            .authenticate(stored.user_name.as_deref().unwrap_or_default(), password)
+            .await?;
+        if result.user.id != stored.user_id {
+            return Err(JellyfinError::new(
+                ErrorKind::Http(401),
+                "That password is for a different account.",
+            ));
+        }
+        stored.token = result.access_token.clone();
+        self.persist(&stored);
+        let signed_in = probe.signed_in(result.access_token, result.user.id);
+        self.change(|inner| {
+            inner.snapshot.session = Some(stored);
+            inner.client = Some(signed_in.clone());
+        });
+        self.lock.turn_off();
+        self.record("session", "PIN reset with the account's password");
+        self.connected(signed_in).await;
+        Ok(())
+    }
+
     pub async fn add_address(&self, text: &str) -> Result<()> {
         let Some(mut stored) = self.snapshot().session else {
             return Ok(());
@@ -367,6 +469,7 @@ impl AppState {
         if tell_server && let Some(client) = self.client() {
             client.logout().await;
         }
+        self.realtime.disconnect();
         if let Err(error) = secrets::clear_session(self.services.secrets.as_ref()) {
             self.record("session", &format!("could not forget the session: {error}"));
         }
@@ -392,6 +495,8 @@ impl AppState {
         let roaming = client.clone();
         self.runtime
             .spawn(async move { app.pull_roaming_settings(&roaming).await });
+        self.downloads.connect(Some(client.clone()));
+        self.realtime.connect(client.clone());
         self.outbox.flush(&client, &self.services.diagnostics).await;
         client
             .register_capabilities(&["Video".to_string()], &remote_commands())
@@ -547,6 +652,120 @@ impl AppState {
         match self.client().and_then(|client| client.host()) {
             Some(host) if !is_local(&host) => preferences.remote_playback,
             _ => preferences.local_playback,
+        }
+    }
+}
+
+impl AppState {
+    fn handle(self: &Arc<Self>, message: ServerMessage) {
+        let session = self.now_playing.current();
+        match message {
+            ServerMessage::UserDataChanged(changes) => {
+                let playing = session.as_ref().map(|session| session.item().id.clone());
+                if changes.iter().any(|change| Some(&change.item_id) != playing.as_ref()) {
+                    self.schedule_refresh();
+                }
+            }
+            ServerMessage::LibraryChanged => self.schedule_refresh(),
+            ServerMessage::Play(request) => self.remote_play(request),
+            ServerMessage::Playstate(request) => {
+                let Some(session) = session else {
+                    return;
+                };
+                match request.command.as_str() {
+                    "Stop" => session.end(),
+                    "Pause" => session.set_paused(true),
+                    "Unpause" => session.set_paused(false),
+                    "PlayPause" => session.toggle_pause(),
+                    "Seek" => {
+                        if let Some(ticks) = request.seek_position_ticks {
+                            session.seek(json::seconds(ticks));
+                        }
+                    }
+                    "Rewind" => session.skip(-10.0),
+                    "FastForward" => session.skip(30.0),
+                    "NextTrack" => {
+                        if let Some(next) = session.snapshot().next {
+                            session.play_next(next);
+                        }
+                    }
+                    "PreviousTrack" => session.seek(0.0),
+                    _ => {}
+                }
+            }
+            ServerMessage::Command(command) => {
+                let index = command.argument("Index").and_then(|index| index.parse::<i64>().ok());
+                match command.name.as_str() {
+                    "SetAudioStreamIndex" => {
+                        if let (Some(session), Some(index)) = (session, index) {
+                            session.select_audio(index);
+                        }
+                    }
+                    "SetSubtitleStreamIndex" => {
+                        if let (Some(session), Some(index)) = (session, index) {
+                            session.select_subtitle((index >= 0).then_some(index));
+                        }
+                    }
+                    "DisplayMessage" => {
+                        let hook = self.on_remote_message.lock().unwrap().clone();
+                        if let Some(hook) = hook {
+                            hook(
+                                command.argument("Header").unwrap_or_default(),
+                                command.argument("Text").unwrap_or_default(),
+                            );
+                        }
+                    }
+                    _ => {
+                        let hook = self.on_remote_command.lock().unwrap().clone();
+                        if let Some(hook) = hook {
+                            hook(command);
+                        }
+                    }
+                }
+            }
+            ServerMessage::ForceKeepAlive { .. } | ServerMessage::Other(_) => {}
+        }
+    }
+
+    fn remote_play(self: &Arc<Self>, request: RemotePlay) {
+        let wanted = request
+            .play_command
+            .as_deref()
+            .is_none_or(|command| ["PlayNow", "PlayNext", "PlayLast"].contains(&command));
+        let (Some(id), Some(client)) = (request.item_id(), self.client()) else {
+            return;
+        };
+        if !wanted {
+            return;
+        }
+        let app = self.clone();
+        self.runtime.spawn(async move {
+            let Ok(item) = client.item(&id).await else {
+                return;
+            };
+            app.record("realtime", &format!("asked to play {}", item.title()));
+            let hook = app.on_remote_play.lock().unwrap().clone();
+            if let Some(hook) = hook {
+                hook(item, request);
+            }
+        });
+    }
+
+    fn schedule_refresh(self: &Arc<Self>) {
+        let app = Arc::downgrade(self);
+        let task = self.runtime.spawn(async move {
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            let Some(app) = app.upgrade() else {
+                return;
+            };
+            if app.now_playing.current().is_some() || app.client().is_none() {
+                return;
+            }
+            app.record("realtime", "changed on the server; reloading");
+            app.changed_here();
+        });
+        if let Some(previous) = self.inner.lock().unwrap().refresh.replace(task) {
+            previous.abort();
         }
     }
 }
