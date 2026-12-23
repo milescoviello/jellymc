@@ -201,6 +201,7 @@ pub fn window_title(title: &str) -> adw::WindowTitle {
 pub fn stack() -> gtk::Stack {
     let stack = gtk::Stack::new();
     stack.set_transition_type(gtk::StackTransitionType::Crossfade);
+    stack.set_transition_duration(150);
     stack
 }
 
@@ -233,5 +234,18 @@ pub fn set_class(widget: &impl IsA<gtk::Widget>, class: &str, on: bool) {
         widget.add_css_class(class);
     } else {
         widget.remove_css_class(class);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pages_cross_fade_in_150_ms() {
+        gtk::init().unwrap();
+        let stack = stack();
+        assert_eq!(stack.transition_type(), gtk::StackTransitionType::Crossfade);
+        assert_eq!(stack.transition_duration(), 150);
     }
 }
