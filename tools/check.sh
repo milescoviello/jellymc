@@ -19,6 +19,8 @@ fi
 (cd rust && $display cargo test --locked --workspace)
 
 if [ "$(uname)" = Linux ]; then
+    step "Linux release updater"
+    sh tools/test-linux-update.sh
     if command -v swift >/dev/null 2>&1; then
         step "Swift core tests"
         tools/swiftw test

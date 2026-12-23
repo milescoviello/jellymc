@@ -1,6 +1,6 @@
 # jellymc
 
-A personal Jellyfin client for **iPhone/iPad** and **Linux** (GTK 4 + libadwaita), laid out the way Plex is: films, shows and home videos, sideloaded rather than published. Both apps share one Swift core (`App/Core`); the iPhone app is SwiftUI with AVPlayer, the Linux app is GTK with libmpv.
+A Jellyfin client for **iPhone/iPad** and **Linux** (GTK 4 + libadwaita), laid out the way Plex is: films, shows and home videos. The apps share a Rust core. The iPhone app uses SwiftUI and AVPlayer; the Linux app uses GTK and libmpv.
 
 ## What it does
 
@@ -16,15 +16,16 @@ A personal Jellyfin client for **iPhone/iPad** and **Linux** (GTK 4 + libadwaita
 
 ## Install
 
-**Linux** (Swift 6, GTK 4, libadwaita, libmpv, libepoxy, libsoup 3):
+**Linux** (x86-64; GTK 4.12+, libadwaita 1.7+, libmpv, and glibc compatible with the Ubuntu 26.04 build):
 
 ```sh
-Linux/install.sh            # builds a release and installs jellymc for this user
-jellymc-update              # later: pull, rebuild, reinstall, restart
+Linux/install.sh            # downloads the release and installs jellymc for this user
+jellymc-update              # verifies the downloaded binary, then replaces it
+jellymc-update --check      # checks the release without installing it
 Linux/install.sh --uninstall
 ```
 
-It says which packages are missing on Fedora, Debian/Ubuntu, Arch and Gentoo. Where the Swift toolchain needs the same flags as `tools/swiftw` (Gentoo with a compat libstdc++), pass them: `SWIFT_BUILD_FLAGS="-Xlinker --allow-shlib-undefined" LD_LIBRARY_PATH=$HOME/.local/lib/swift-compat Linux/install.sh`.
+The installer uses the [rolling Linux release](https://github.com/milescoviello/jellymc/releases/tag/linux-latest). It requires `curl`, `sha256sum` and the installed runtime libraries, but no compiler. `PREFIX` overrides `~/.local`. For another architecture or distribution baseline, build from `rust/` with `cargo build --locked --release -p jellymc-linux`.
 
 **iPhone / iPad:** every push to `MM` or `main` builds an IPA on GitHub Actions into the rolling `latest` release; install or refresh it (a free Apple ID's signature lasts 7 days) with
 
