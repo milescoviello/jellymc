@@ -1,0 +1,93 @@
+#!/bin/sh
+# Update the Linux client from the rolling GitHub release without building locally.
+set -eu
+
+usage() {
+    printf 'Usage: jellymc-update [--check | --no-restart]\n'
+}
+
+check=0
+restart=1
+case "$#:${1:-}" in
+    0:) ;;
+    1:--check) check=1 ;;
+    1:--no-restart) restart=0 ;;
+    1:--help|1:-h) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+[ "$(uname -s):$(uname -m)" = Linux:x86_64 ] || fail 'The prebuilt Linux release supports x86-64 only.'
+for tool in curl sha256sum ldd; do
+    command -v "$tool" >/dev/null || fail "Required to update jellymc: $tool"
+done
+
+bindir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+prefix=${PREFIX:-${bindir%/*}}
+binary="$prefix/bin/jellymc"
+base=https://github.com/milescoviello/jellymc/releases/download/linux-latest
+asset=jellymc-linux-x86_64
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/jellymc-update.XXXXXXXX")
+stage=''
+cleanup() {
+    [ -z "$stage" ] || rm -f -- "$stage"
+    rm -rf -- "$tmp"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+fetch() {
+    curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location \
+        --retry 2 --connect-timeout 10 --max-time 120 --output "$tmp/$1" "$base/$1"
+}
+fetch SHA256SUMS
+fetch "$asset"
+# Require the exact expected asset, not arbitrary paths from the checksum file.
+checksum=$(awk -v asset="$asset" 'NF == 2 && $2 == asset && $1 ~ /^[[:xdigit:]]+$/ && length($1) == 64 { print tolower($1) }' "$tmp/SHA256SUMS")
+[ "${#checksum}" -eq 64 ] || fail 'The Linux release has no unique valid SHA-256 for its x86-64 binary.'
+(cd "$tmp" && printf '%s  %s\n' "$checksum" "$asset" | sha256sum --check --status -) \
+    || fail 'Linux release checksum mismatch; the existing installation is unchanged.'
+chmod 755 "$tmp/$asset"
+if ! links=$(ldd "$tmp/$asset" 2>&1); then
+    fail "Cannot load the released Linux executable: $links"
+fi
+case "$links" in
+    *'not found'*) fail "The Linux release requires libraries unavailable on this machine: $links" ;;
+esac
+if [ "$check" -eq 1 ]; then
+    printf 'Verified %s: %s\n' "$asset" "$checksum"
+    exit 0
+fi
+
+# Only restart processes running this installation, never another build or another user.
+old_pids=''
+if [ "$restart" -eq 1 ] && command -v pgrep >/dev/null; then
+    for pid in $(pgrep -u "$(id -u)" -x jellymc || true); do
+        [ "$(readlink "/proc/$pid/exe" 2>/dev/null || true)" = "$binary" ] || continue
+        old_pids="$old_pids $pid"
+    done
+fi
+mkdir -p -- "$prefix/bin"
+stage=$(mktemp "$prefix/bin/.jellymc.XXXXXXXX")
+install -m 755 -- "$tmp/$asset" "$stage"
+mv -f -- "$stage" "$binary"
+stage=''
+
+if [ -n "$old_pids" ]; then
+    for pid in $old_pids; do kill -TERM "$pid" 2>/dev/null || true; done
+    for pid in $old_pids; do
+        attempt=0
+        while kill -0 "$pid" 2>/dev/null; do
+            [ "$attempt" -lt 20 ] || fail 'Updated on disk, but the old app is still running. Reopen it to use this build.'
+            attempt=$((attempt + 1))
+            sleep 0.5
+        done
+    done
+    if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+        nohup "$binary" >/dev/null 2>&1 </dev/null &
+    else
+        printf 'Updated; open jellymc again from the desktop session.\n'
+    fi
+fi
+printf 'Installed %s (%s)\n' "$binary" "$checksum"
