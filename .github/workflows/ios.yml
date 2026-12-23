@@ -32,9 +32,6 @@ jobs:
                   ~/src/build/xb27 -version
                   swift --version
 
-            - name: Test the shared core
-              run: swift test --disable-sandbox
-
             - name: Build the Rust core
               run: |
                   JELLYMC_IOS_TARGETS=device bash tools/ios-core/build.sh

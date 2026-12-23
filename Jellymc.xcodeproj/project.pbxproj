@@ -7,6 +7,13 @@
 	objects = {
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		A1A0000000000000000020 /* AppTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = AppTests;
+			sourceTree = "<group>";
+		};
 		A1A0000000000000000011 /* UITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -17,45 +24,20 @@
 		A1A0000000000000000001 /* App */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				A1A0000000000000000010 /* Exceptions for "App" folder in "Jellymc" target */,
 			);
 			path = App;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
-/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		A1A0000000000000000010 /* Exceptions for "App" folder in "Jellymc" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Core/AppLock.swift,
-				Core/AppState.swift,
-				Core/Artwork.swift,
-				Core/Captions.swift,
-				Core/DeviceInfo.swift,
-				Core/DeviceProfiles.swift,
-				Core/Diagnostics.swift,
-				Core/Downloader.swift,
-				Core/Downloads.swift,
-				Core/JellyfinClient.swift,
-				Core/Keychain.swift,
-				Core/Library.swift,
-				Core/MP4.swift,
-				Core/PlaybackPlan.swift,
-				Core/PlaybackSession.swift,
-				Core/Preferences.swift,
-				Core/Presentation.swift,
-				Core/Realtime.swift,
-				Core/RemoteControl.swift,
-				Core/ResponseCache.swift,
-				Core/SleepTimer.swift,
-				Core/SocketTransport.swift,
-			);
-			target = A1A0000000000000000006 /* Jellymc */;
-		};
-/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
-
 /* Begin PBXFileReference section */
+		A1A0000000000000000021 /* JellymcTests.xctest */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = JellymcTests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
 		A1A0000000000000000012 /* JellymcUITests.xctest */ = {
 			isa = PBXFileReference;
 			explicitFileType = wrapper.cfbundle;
@@ -73,6 +55,13 @@
 /* End PBXFileReference section */
 
 /* Begin PBXContainerItemProxy section */
+		A1A0000000000000000029 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A1A000000000000000000A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A1A0000000000000000006;
+			remoteInfo = Jellymc;
+		};
 		A1A000000000000000001A /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = A1A000000000000000000A /* Project object */;
@@ -83,6 +72,13 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		A1A0000000000000000027 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A1A0000000000000000018 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -104,6 +100,7 @@
 			isa = PBXGroup;
 			children = (
 				A1A0000000000000000001 /* App */,
+				A1A0000000000000000020 /* AppTests */,
 				A1A0000000000000000011 /* UITests */,
 				A1A0000000000000000005 /* Products */,
 			);
@@ -114,6 +111,7 @@
 			children = (
 				A1A0000000000000000002 /* Jellymc.app */,
 				A1A0000000000000000012 /* JellymcUITests.xctest */,
+				A1A0000000000000000021 /* JellymcTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -121,6 +119,27 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		A1A0000000000000000022 /* JellymcTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1A0000000000000000023 /* Build configuration list for PBXNativeTarget "JellymcTests" */;
+			buildPhases = (
+				A1A0000000000000000026 /* Sources */,
+				A1A0000000000000000027 /* Frameworks */,
+				A1A0000000000000000028 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A1A000000000000000002A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A1A0000000000000000020 /* AppTests */,
+			);
+			name = JellymcTests;
+			productName = JellymcTests;
+			productReference = A1A0000000000000000021 /* JellymcTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		A1A0000000000000000013 /* JellymcUITests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A1A0000000000000000014 /* Build configuration list for PBXNativeTarget "JellymcUITests" */;
@@ -179,6 +198,10 @@
 						CreatedOnToolsVersion = 16.0;
 						TestTargetID = A1A0000000000000000006;
 					};
+					A1A0000000000000000022 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = A1A0000000000000000006;
+					};
 				};
 			};
 			buildConfigurationList = A1A000000000000000000B /* Build configuration list for PBXProject "Jellymc" */;
@@ -196,11 +219,19 @@
 			targets = (
 				A1A0000000000000000006 /* Jellymc */,
 				A1A0000000000000000013 /* JellymcUITests */,
+				A1A0000000000000000022 /* JellymcTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		A1A0000000000000000028 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A1A0000000000000000019 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -218,6 +249,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		A1A0000000000000000026 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A1A0000000000000000017 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -235,6 +273,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		A1A000000000000000002A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1A0000000000000000006 /* Jellymc */;
+			targetProxy = A1A0000000000000000029 /* PBXContainerItemProxy */;
+		};
 		A1A000000000000000001B /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = A1A0000000000000000006 /* Jellymc */;
@@ -243,6 +286,50 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		A1A0000000000000000024 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.milescoviello.jellymc.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_INCLUDE_PATHS = (
+					"$(SRCROOT)/App/Generated/JellymcFFI",
+				);
+				OTHER_SWIFT_FLAGS = (
+					"$(inherited)",
+					"-Xcc",
+					"-fmodule-map-file=$(SRCROOT)/App/Generated/JellymcFFI/jellymc_ffiFFI.modulemap",
+				);
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Jellymc.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Jellymc";
+			};
+			name = Debug;
+		};
+		A1A0000000000000000025 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.milescoviello.jellymc.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_INCLUDE_PATHS = (
+					"$(SRCROOT)/App/Generated/JellymcFFI",
+				);
+				OTHER_SWIFT_FLAGS = (
+					"$(inherited)",
+					"-Xcc",
+					"-fmodule-map-file=$(SRCROOT)/App/Generated/JellymcFFI/jellymc_ffiFFI.modulemap",
+				);
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Jellymc.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Jellymc";
+			};
+			name = Release;
+		};
 		A1A0000000000000000015 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -393,6 +480,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		A1A0000000000000000023 /* Build configuration list for PBXNativeTarget "JellymcTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1A0000000000000000024 /* Debug */,
+				A1A0000000000000000025 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		A1A0000000000000000014 /* Build configuration list for PBXNativeTarget "JellymcUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

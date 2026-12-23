@@ -1,32 +1,24 @@
 # Dev workflow
 
-It's the same loop as the Music app. **Linux is where code is written, built and tested. GitHub Actions is the iOS compiler. `xtool` signs and installs the app on the iPhone and iPad.**
+It's the same loop as the Music app. **Linux is where code is written, built and tested. The self-hosted macOS runner is the iOS compiler. `xtool` signs and installs the app on the iPhone and iPad.**
 
 ## Linux
 
-The Linux toolchain:
-
-- Swift 6.3.1 (swiftly)
-- gtk4 4.20 and libadwaita 1.8
-- mpv 0.41 with `libmpv` (the global USE flags already include `libmpv vaapi wayland pipewire`)
-- EGL/epoxy
-- FFmpeg 8.1
+The Linux app needs gtk4 4.12 or newer, libadwaita 1.7 or newer and `libmpv`; the build needs a Rust toolchain.
 
 ```sh
-swift build                 # Core + GTK app
-swift run jellymc           # the desktop app
-swift test                  # Core tests (the same tests CI runs on macOS)
+tools/check.sh                    # format, clippy with warnings as errors, every test: what CI runs
+cd rust
+cargo run -p jellymc-linux        # the desktop app, binary `jellymc`
+cargo test --workspace            # the core against a fake server and recorded fixtures
+JELLYMC_TEST_SERVER=http://localhost:8096 cargo test -p jellymc-core --test live_server -- --ignored
 ```
 
-`Package.swift` is two packages in one manifest, chosen by the machine building it, exactly as in the Music app:
-
-- **On Linux** it builds the desktop app. `Linux/Sources/JellyCore/Core` is a symlink to `App/Core`. Apple-only Core files are excluded by name, and each has a counterpart in `Linux/Sources/JellyCore/Platform`.
-- **On macOS** it's tests only. It compiles the Foundation-only Core files, listed explicitly, so a stray `import UIKit` can't silently break the test job.
+`JELLYMC_MPV_LOG=v` shows mpv's own log, and `JELLYMC_MPV_IPC=/path` opens mpv's JSON IPC socket.
 
 ## iPhone / iPad
 
 1. **Push.** `.github/workflows/ios.yml` runs on the self-hosted macOS runner:
-   - `swift test` on the pure logic.
    - `tools/ios-core/build.sh` builds the Rust core for the device and regenerates `App/Generated/JellymcFFI`; the run fails when the committed bindings differ.
    - `xcodebuild archive` with ad-hoc signing. It's ad-hoc rather than unsigned because a binary with no `LC_CODE_SIGNATURE` can't be reliably re-signed, and iOS then refuses to launch it.
    - Packages `Jellymc.ipa`.
@@ -40,9 +32,9 @@ swift test                  # Core tests (the same tests CI runs on macOS)
 
    Never put a timeout on `xtool install`: an interrupted install collides with the next one. If it stalls at *Verifying*, the app is playing something, and iOS won't replace an app that holds an active audio session.
 
-`Jellymc.xcodeproj` uses a file-system synchronized group, so new Swift files under `App/` are picked up without editing the project file. The iPhone target leaves out the `App/Core` files the Rust core replaces (the project's membership exceptions); their Swift counterparts for the screens are in `App/Bridge`.
+`Jellymc.xcodeproj` uses file-system synchronized groups, so new Swift files under `App/`, `AppTests/` and `UITests/` are picked up without editing the project file.
 
-In the simulator, build the core first (`JELLYMC_IOS_TARGETS=sim bash tools/ios-core/build.sh`). `UITests/TourTests.swift` signs in to the test server and walks Home, a library, an item, playback, Downloads, Settings and Search, attaching a screenshot at each step:
+In the simulator, build the core first (`JELLYMC_IOS_TARGETS=sim bash tools/ios-core/build.sh`). `xcodebuild test` runs the unit tests in `AppTests/`; `UITests/TourTests.swift` signs in to the test server and walks Home, a library, an item, playback, Downloads, Settings and Search, attaching a screenshot at each step:
 
 ```sh
 TEST_RUNNER_JELLYMC_TEST_SERVER=<test server host:port> xcodebuild test -project Jellymc.xcodeproj -scheme Jellymc \
@@ -76,16 +68,3 @@ tools/testserver/up.sh           # Jellyfin 12.2 in Docker on :8096, first-run w
 Credentials are `jellymc` / `jellymc`. Data lives in `~/.local/share/jellymc-testserver`.
 
 `tools/testserver/up.sh` takes `JELLYMC_TESTSERVER_PORT` to run beside another Jellyfin.
-
-## Rust port
-
-The Rust workspace in `rust/` is built beside the Swift apps until the switch. The Linux app needs gtk4 4.12 or newer, libadwaita 1.7 or newer and `libmpv`.
-
-```sh
-cd rust
-cargo run -p jellymc-linux       # the desktop app, binary `jellymc`
-cargo test --workspace           # the core against a fake server and recorded fixtures
-JELLYMC_TEST_SERVER=http://localhost:8096 cargo test -p jellymc-core --test live_server -- --ignored
-```
-
-`JELLYMC_MPV_LOG=v` shows mpv's own log, and `JELLYMC_MPV_IPC=/path` opens mpv's JSON IPC socket, as in the Swift app.

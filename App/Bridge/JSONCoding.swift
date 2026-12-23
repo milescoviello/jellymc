@@ -1,6 +1,5 @@
 import Foundation
 
-/// Jellyfin's JSON conventions, in one place: PascalCase keys and .NET dates.
 enum JSONCoding {
     static func decoder() -> JSONDecoder {
         let decoder = JSONDecoder()
@@ -100,11 +99,6 @@ enum Ticks {
         Double(ticks) / perSecond
     }
 
-    static func from(seconds: Double) -> Int64 {
-        Int64((seconds * perSecond).rounded())
-    }
-
-    /// "1:42:05" or "42:05".
     static func clock(_ seconds: Double) -> String {
         let total = max(0, Int(seconds.rounded(.down)))
         let hours = total / 3600, minutes = (total % 3600) / 60, secs = total % 60
@@ -112,15 +106,12 @@ enum Ticks {
         return String(format: "%d:%02d", minutes, secs)
     }
 
-    /// "1h 42m" or "42m": a runtime on a detail page.
-    /// As Plex writes it: "1 hr 45 min", "2 hr", "42 min".
     static func runtime(_ seconds: Double) -> String {
         let minutes = Int((seconds / 60).rounded())
         guard minutes >= 60 else { return "\(max(1, minutes)) min" }
         return minutes % 60 == 0 ? "\(minutes / 60) hr" : "\(minutes / 60) hr \(minutes % 60) min"
     }
 
-    /// What is left: "12 min left", "1 hr 3 min left".
     static func remaining(_ seconds: Double) -> String {
         "\(runtime(seconds)) left"
     }

@@ -1,7 +1,5 @@
 import Foundation
 
-/// Where the app keeps its files: Application Support on iOS, `$XDG_DATA_HOME/jellymc` on
-/// Linux. Created on first use.
 enum Paths {
     static let root: URL = {
         #if os(Linux)

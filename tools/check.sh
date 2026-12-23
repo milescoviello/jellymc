@@ -21,20 +21,11 @@ fi
 if [ "$(uname)" = Linux ]; then
     step "Linux release updater"
     sh tools/test-linux-update.sh
-    if command -v swift >/dev/null 2>&1; then
-        step "Swift core tests"
-        tools/swiftw test
-        step "Swift Linux app"
-        tools/swiftw build
-    else
-        printf '%s\n' "Swift toolchain unavailable; Swift core tests and the Swift Linux app build were not run."
-    fi
 fi
 
 if [ "$(uname)" = Darwin ] && [ "${CHECK_IOS:-1}" = 1 ]; then
     step "iPhone app"
     JELLYMC_IOS_TARGETS="${JELLYMC_IOS_TARGETS:-sim}" bash tools/ios-core/build.sh
-    swift test --disable-sandbox
     "${XCODEBUILD:-xcodebuild}" test -project Jellymc.xcodeproj -scheme Jellymc \
         -destination "${IOS_DESTINATION:-platform=iOS Simulator,name=iPhone 17 Pro}" \
         CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" DEVELOPMENT_TEAM=""

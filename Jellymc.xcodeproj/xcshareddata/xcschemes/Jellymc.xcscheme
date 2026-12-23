@@ -18,6 +18,15 @@
          <TestableReference skipped="NO">
             <BuildableReference
                BuildableIdentifier="primary"
+               BlueprintIdentifier="A1A0000000000000000022"
+               BuildableName="JellymcTests.xctest"
+               BlueprintName="JellymcTests"
+               ReferencedContainer="container:Jellymc.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference skipped="NO">
+            <BuildableReference
+               BuildableIdentifier="primary"
                BlueprintIdentifier="A1A0000000000000000013"
                BuildableName="JellymcUITests.xctest"
                BlueprintName="JellymcUITests"

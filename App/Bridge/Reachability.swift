@@ -2,8 +2,6 @@ import Foundation
 import Network
 import Observation
 
-/// Whether there is a network, and whether it costs. On Linux the same type is GIO's
-/// network monitor (`Linux/Sources/JellyCore/Platform/Reachability.swift`).
 @MainActor
 @Observable
 final class Reachability {

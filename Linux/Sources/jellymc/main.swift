@@ -1,3 +1,0 @@
-import JellyCore
-
-JellymcApplication.run()
