@@ -38,7 +38,8 @@ pub trait PlayerEngine: Send + Sync {
     fn stop(&self);
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
 pub struct Continuation {
     pub queue: Vec<BaseItem>,
 }
@@ -62,7 +63,8 @@ impl Default for SessionOptions {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
 pub struct StartOptions {
     pub at: Option<f64>,
     pub audio_index: Option<i64>,
@@ -102,13 +104,15 @@ pub struct PlaybackContext {
     pub now_playing: Arc<NowPlaying>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "PascalCase")]
 pub struct ChapterMark {
     pub start: f64,
     pub name: String,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "PascalCase")]
 pub struct SessionSnapshot {
     pub plan: Option<PlaybackPlan>,
     pub position: f64,

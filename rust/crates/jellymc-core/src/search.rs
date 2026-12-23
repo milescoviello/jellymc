@@ -14,14 +14,16 @@ use crate::paths::write_atomic;
 
 pub const RECENT_LIMIT: usize = 10;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "PascalCase")]
 pub struct SearchGroup {
     pub title: String,
     pub style: CardStyle,
     pub items: Vec<BaseItem>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
+#[serde(rename_all = "PascalCase")]
 pub struct SearchSnapshot {
     pub query: String,
     pub results: Vec<BaseItem>,

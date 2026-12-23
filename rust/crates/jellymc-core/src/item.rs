@@ -9,7 +9,8 @@ use crate::outbox::Outbox;
 use crate::query::{ItemQuery, Sort};
 use crate::response_cache::ResponseCache;
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
+#[serde(rename_all = "PascalCase")]
 pub struct ItemSnapshot {
     pub item: Option<BaseItem>,
     pub seasons: Vec<BaseItem>,

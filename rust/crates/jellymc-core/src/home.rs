@@ -16,7 +16,8 @@ use crate::observe::Observers;
 use crate::outbox::Outbox;
 use crate::response_cache::ResponseCache;
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "PascalCase")]
 pub struct HomeSnapshot {
     pub rows: Vec<HomeRow>,
     pub libraries: Vec<BaseItem>,

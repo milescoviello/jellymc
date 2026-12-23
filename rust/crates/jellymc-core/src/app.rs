@@ -26,14 +26,15 @@ use crate::session::{NowPlaying, PlaybackContext};
 const FIRST_RETRY_SECONDS: f64 = 15.0;
 const LONGEST_RETRY_SECONDS: f64 = 300.0;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub enum Phase {
     Starting,
     SignedOut,
     SignedIn,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "PascalCase")]
 pub struct AppSnapshot {
     pub phase: Phase,
     pub session: Option<StoredSession>,

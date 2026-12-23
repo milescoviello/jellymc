@@ -4,6 +4,7 @@ set -euo pipefail
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 CARGO=${CARGO:-$HOME/.cargo/bin/cargo}
 export CARGO_INCREMENTAL=0
+export IPHONEOS_DEPLOYMENT_TARGET=${IPHONEOS_DEPLOYMENT_TARGET:-18.0}
 TARGETS=${JELLYMC_IOS_TARGETS:-"sim device"}
 PROFILE=${JELLYMC_IOS_PROFILE:-release}
 
@@ -70,6 +71,9 @@ CARGO_PROFILE_RELEASE_DEBUG=0 "$CARGO" run --release -p uniffi-bindgen -- genera
     --library "$LIBRARY" \
     --language swift \
     --out-dir "$fresh"
+for file in "$fresh"/*.swift "$fresh"/*.h; do
+    perl -ni -e 'print unless m{^\s*//}' "$file"
+done
 out="$REPO/App/Generated/JellymcFFI"
 mkdir -p "$out"
 for file in "$fresh"/*; do

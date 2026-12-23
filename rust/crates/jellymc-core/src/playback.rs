@@ -70,7 +70,8 @@ impl PlayMethod {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "PascalCase")]
 pub struct ExternalSubtitle {
     pub stream_index: i64,
     pub url: Url,
@@ -79,7 +80,8 @@ pub struct ExternalSubtitle {
     pub codec: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "PascalCase")]
 pub struct PlaybackPlan {
     pub item_id: String,
     pub source: MediaSource,
@@ -321,7 +323,8 @@ pub fn message_for_error_code(code: &str) -> String {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "PascalCase")]
 pub struct TrickplayPreview {
     pub tile: Url,
     pub frame: TrickplayFrame,
@@ -386,7 +389,8 @@ impl PlaybackReport {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "PascalCase")]
 pub struct TrickplayFrame {
     pub tile_index: i64,
     pub x: i64,

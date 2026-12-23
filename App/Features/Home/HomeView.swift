@@ -1,13 +1,11 @@
 import SwiftUI
 
-/// Plex's Home: Continue Watching, then what is new in each library.
 struct HomeView: View {
     @Environment(AppState.self) private var state
 
     var body: some View {
         let home = state.home
-        // With no server and nothing cached, Home is what was downloaded.
-        let rows = home.rows.isEmpty && state.isOffline ? HomeModel.offlineRows(state.downloads.all) : home.rows
+        let rows = home.rows.isEmpty && state.isOffline ? home.offlineRows : home.rows
         ScrollView {
             HubList(rows: rows)
         }

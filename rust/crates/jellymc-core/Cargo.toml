@@ -12,7 +12,7 @@ serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 uuid = { version = "1", features = ["v4"] }
 regex = "1"
-url = "2"
+url = { version = "2", features = ["serde"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 tokio = { version = "1", features = ["sync", "time", "rt", "macros", "fs", "io-util"] }
 futures-util = { version = "0.3", default-features = false, features = ["alloc", "sink"] }
