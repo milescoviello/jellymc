@@ -4,7 +4,7 @@ Every feature is tagged with the milestone that delivers it. Milestones are cumu
 
 | Milestone | Outcome |
 |---|---|
-| **M0** Foundations | Repo layout, `Package.swift` (Linux app + macOS tests), the Xcode project, the CI workflow producing `latest`, a local test server, a Core client that logs in |
+| **M0** Foundations | Repo layout, the Xcode project, the CI workflow producing `latest`, a local test server, a Core client that logs in |
 | **M1** Watch | Home (Continue Watching, Next Up, Latest), libraries, details (movie/series/season/episode), search; playback with reporting, resume, track selection, segment skip, up next. AVPlayer on iOS, mpv on Linux. |
 | **M2** iPhone essentials + desktop integration | Downloads and offline (iOS), PiP and AirPlay polish, multiple server addresses, MPRIS and the screen-saver inhibit on Linux, trickplay, roaming settings, Diagnostics |
 | **M3** Polish | Performance, iPad layouts, keyboard shortcuts, the papercuts |

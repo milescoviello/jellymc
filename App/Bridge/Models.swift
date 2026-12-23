@@ -1,75 +1,7 @@
 import Foundation
 
-// The server's types, as the API sends them, cut to the fields the app reads.
-//
-// Jellyfin's JSON is PascalCase; `JSONCoding` maps it to Swift's camelCase in both
-// directions, so the property names here are the API's own names with a lower-case first
-// letter. Every field is optional unless the server always sends it: a 12.x point release
+// Every field is optional unless the server always sends it: a 12.x point release
 // that drops one must not stop a screen from decoding.
-
-/// `GET /System/Info/Public`: answered without signing in, which is how a URL is checked
-/// to be a Jellyfin server before asking for a password.
-struct PublicSystemInfo: Codable, Sendable, Equatable {
-    var serverName: String?
-    var version: String?
-    var id: String?
-    var localAddress: String?
-    var startupWizardCompleted: Bool?
-}
-
-struct UserPolicy: Codable, Sendable, Equatable {
-    var isAdministrator: Bool?
-    var enableMediaPlayback: Bool?
-    var enableVideoPlaybackTranscoding: Bool?
-    var enableContentDownloading: Bool?
-}
-
-/// The user's own settings on the server, from its web client's Home screen settings.
-struct UserConfiguration: Codable, Sendable, Equatable {
-    /// Libraries left out of the home screen's "Latest" rows.
-    var latestItemsExcludes: [String]?
-    /// Libraries hidden altogether; `/UserViews` already leaves them out.
-    var myMediaExcludes: [String]?
-    /// The user's order for libraries; `/UserViews` already returns them in it.
-    var orderedViews: [String]?
-    var enableNextEpisodeAutoPlay: Bool?
-}
-
-struct User: Codable, Sendable, Equatable, Identifiable {
-    var id: String
-    var name: String?
-    var serverId: String?
-    var primaryImageTag: String?
-    var policy: UserPolicy?
-    var configuration: UserConfiguration?
-}
-
-/// `POST /Users/AuthenticateByName`.
-struct AuthenticationResult: Codable, Sendable {
-    var user: User
-    var accessToken: String
-    var serverId: String?
-}
-
-/// One page of a list endpoint.
-struct ItemsPage<Item: Codable & Sendable>: Codable, Sendable {
-    var items: [Item]
-    var totalRecordCount: Int?
-    var startIndex: Int?
-
-    init(items: [Item], totalRecordCount: Int? = nil, startIndex: Int? = nil) {
-        self.items = items
-        self.totalRecordCount = totalRecordCount
-        self.startIndex = startIndex
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        items = try container.decodeIfPresent([Item].self, forKey: .items) ?? []
-        totalRecordCount = try container.decodeIfPresent(Int.self, forKey: .totalRecordCount)
-        startIndex = try container.decodeIfPresent(Int.self, forKey: .startIndex)
-    }
-}
 
 /// The API's `BaseItemKind`, kept open: a kind this build has never heard of decodes
 /// rather than failing the whole page.
@@ -106,7 +38,6 @@ struct ItemKind: RawRepresentable, Codable, Hashable, Sendable {
     static let photo = ItemKind("Photo")
     static let tvChannel = ItemKind("TvChannel")
 
-    /// Kinds that play as video.
     var isVideo: Bool {
         [.movie, .episode, .video, .musicVideo, .trailer].contains(self)
     }
@@ -123,7 +54,6 @@ struct UserItemData: Codable, Sendable, Equatable {
 }
 
 extension UserItemData {
-    /// As the server leaves it after marking watched or not: no place kept either way.
     func marked(played: Bool) -> UserItemData {
         var data = self
         data.played = played
@@ -153,8 +83,6 @@ struct Chapter: Codable, Sendable, Equatable {
     var imageTag: String?
 }
 
-/// One trickplay resolution: the server's thumbnails at `width`, packed into tiles of
-/// `tileWidth` x `tileHeight` thumbnails, one every `interval` milliseconds.
 struct TrickplayInfo: Codable, Sendable, Equatable {
     var width: Int
     var height: Int
@@ -165,7 +93,6 @@ struct TrickplayInfo: Codable, Sendable, Equatable {
     var bandwidth: Int?
 }
 
-/// Another app signed in to the server: something to play on.
 struct RemoteSession: Codable, Sendable, Equatable, Identifiable {
     var id: String
     var deviceName: String?
@@ -175,7 +102,6 @@ struct RemoteSession: Codable, Sendable, Equatable, Identifiable {
     var playableMediaTypes: [String]?
     var lastActivityDate: Date?
     var userId: String?
-    /// What it is playing, if anything, and where it was at its last report.
     var nowPlayingItem: BaseItem?
     var playState: RemotePlayState?
     var lastPlaybackCheckIn: Date?
@@ -185,43 +111,19 @@ struct RemoteSession: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
-/// Where another app's playback was when it last told the server.
 struct RemotePlayState: Codable, Sendable, Equatable {
     var positionTicks: Int64?
     var isPaused: Bool?
     var canSeek: Bool?
 }
 
-/// What a library's items can be filtered by: `/Items/Filters`.
 struct LibraryFilters: Codable, Sendable, Equatable {
     var genres: [String]?
     var officialRatings: [String]?
     var years: [Int]?
 
-    /// The decades the years fall in, newest first: Plex filters by decade.
     var decades: [Int] {
         Array(Set((years ?? []).map { $0 / 10 * 10 })).sorted(by: >)
-    }
-}
-
-/// One of the server's picks for a film library, with what it was picked from.
-struct Recommendation: Codable, Sendable, Equatable {
-    var items: [BaseItem]?
-    /// SimilarToRecentlyPlayed, SimilarToLikedItem, HasDirectorFromRecentlyPlayed,
-    /// HasActorFromRecentlyPlayed, HasLikedDirector, HasLikedActor.
-    var recommendationType: String?
-    var baselineItemName: String?
-    var categoryId: String?
-
-    /// Plex's name for the same row.
-    var title: String? {
-        guard let name = baselineItemName, !name.isEmpty else { return nil }
-        switch recommendationType {
-        case "SimilarToRecentlyPlayed", "SimilarToLikedItem": return "Because You Watched \(name)"
-        case "HasDirectorFromRecentlyPlayed", "HasLikedDirector": return "Top Movies by \(name)"
-        case "HasActorFromRecentlyPlayed", "HasLikedActor": return "Top Movies Starring \(name)"
-        default: return nil
-        }
     }
 }
 
@@ -281,11 +183,6 @@ struct MediaStream: Codable, Sendable, Equatable, Hashable {
         if let displayTitle, !displayTitle.isEmpty { return displayTitle }
         return [title, language, codec?.uppercased()].compactMap { $0 }.joined(separator: " · ")
     }
-
-    var isHDR: Bool {
-        guard let videoRangeType else { return false }
-        return videoRangeType != "SDR" && videoRangeType != "Unknown"
-    }
 }
 
 struct MediaSource: Codable, Sendable, Equatable {
@@ -318,8 +215,6 @@ struct MediaSource: Codable, Sendable, Equatable {
     var subtitleStreams: [MediaStream] { streams.filter { $0.type == .subtitle } }
 }
 
-/// Everything the app shows: a film, a series, a season, an episode, a collection, a
-/// person, a library. Which fields are present depends on the kind and on the `Fields` asked for.
 struct BaseItem: Codable, Sendable, Equatable, Identifiable {
     var id: String
     var name: String?
@@ -369,7 +264,6 @@ struct BaseItem: Codable, Sendable, Equatable, Identifiable {
     var mediaSources: [MediaSource]?
     var mediaStreams: [MediaStream]?
     var chapters: [Chapter]?
-    /// Media source id, then width, then the resolution's tiles.
     var trickplay: [String: [String: TrickplayInfo]]?
     var remoteTrailers: [ExternalURL]?
     var localTrailerCount: Int?
@@ -378,7 +272,6 @@ struct BaseItem: Codable, Sendable, Equatable, Identifiable {
     var width: Int?
     var height: Int?
     var locationType: String?
-    /// A cast or crew member's part, when a person is shown as an item.
     var role: String?
 
     var title: String { name ?? "Untitled" }
@@ -392,7 +285,6 @@ struct BaseItem: Codable, Sendable, Equatable, Identifiable {
     var isPlayed: Bool { userData?.played ?? false }
     var isFavorite: Bool { userData?.isFavorite ?? false }
 
-    /// 0...1 through the item, for the progress bar under a card. Nil when unstarted.
     var progress: Double? {
         guard let position = userData?.playbackPositionTicks, position > 0,
               let total = runTimeTicks, total > 0
@@ -400,52 +292,14 @@ struct BaseItem: Codable, Sendable, Equatable, Identifiable {
         return min(1, Double(position) / Double(total))
     }
 
-    /// "S1:E3" for an episode, nil for anything else.
     var episodeLabel: String? {
         guard type == .episode, let episode = indexNumber else { return nil }
         let season = parentIndexNumber.map { "S\($0):" } ?? ""
         if let end = indexNumberEnd { return "\(season)E\(episode)-\(end)" }
         return "\(season)E\(episode)"
     }
-
-    /// The second line of a card: the year for a film, the episode for an episode.
-    var subtitle: String? {
-        switch type {
-        case .episode?:
-            return [seriesName, episodeLabel].compactMap { $0 }.joined(separator: " · ")
-        case .season?:
-            // "8 episodes", as Plex's season cards say.
-            if let count = childCount ?? recursiveItemCount { return "\(count) episode\(count == 1 ? "" : "s")" }
-            return seriesName
-        case .person?:
-            return role
-        default:
-            return productionYear.map(String.init)
-        }
-    }
 }
 
-/// `POST /Items/{id}/PlaybackInfo`.
-struct PlaybackInfoResponse: Codable, Sendable {
-    var mediaSources: [MediaSource]
-    var playSessionId: String?
-    var errorCode: String?
-
-    init(mediaSources: [MediaSource], playSessionId: String?, errorCode: String? = nil) {
-        self.mediaSources = mediaSources
-        self.playSessionId = playSessionId
-        self.errorCode = errorCode
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        mediaSources = try container.decodeIfPresent([MediaSource].self, forKey: .mediaSources) ?? []
-        playSessionId = try container.decodeIfPresent(String.self, forKey: .playSessionId)
-        errorCode = try container.decodeIfPresent(String.self, forKey: .errorCode)
-    }
-}
-
-/// A range the server has marked in an item: an intro, the credits, a recap.
 struct MediaSegment: Codable, Sendable, Equatable {
     enum Kind: String, Codable, Sendable, CaseIterable {
         case intro = "Intro"
@@ -477,8 +331,5 @@ struct MediaSegment: Codable, Sendable, Equatable {
     var type: Kind
     var startTicks: Int64
     var endTicks: Int64
-
-    var start: Double { Ticks.seconds(startTicks) }
-    var end: Double { Ticks.seconds(endTicks) }
 }
 

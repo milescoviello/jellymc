@@ -1,27 +1,26 @@
 #!/usr/bin/env bash
-# Drives the test desktop's real screen through distro-matrix (no agent in the guest):
-#
-#   tools/vm/ui shot NAME          screenshot to $JELLYMC_SHOTS/NAME.png
-#   tools/vm/ui click X Y          a left click at that pixel of the 1280x800 screen
-#   tools/vm/ui move X Y           the pointer there, no click (hover)
-#   tools/vm/ui rclick X Y         a right click there (context menus)
-#   tools/vm/ui wheel X Y N        N notches of the scroll wheel there (negative: up)
-#   tools/vm/ui keys esc tab ret   QEMU key names
-#   tools/vm/ui type 'text'
-#
-# JELLYMC_VMID defaults to 920, distro-matrix's kubuntu2604.
 set -euo pipefail
 VMID=${JELLYMC_VMID:-920}
 DM=${DISTRO_MATRIX:-$HOME/distro-matrix}
 SHOTS=${JELLYMC_SHOTS:-${TMPDIR:-/tmp}/jellymc-shots}
-step=${1:?step}
+usage() {
+    cat >&2 <<'TXT'
+tools/vm/ui shot NAME | click X Y | move X Y | rclick X Y | wheel X Y N | keys KEY... | type TEXT
+Drives the test desktop's screen (1280x800) through distro-matrix. JELLYMC_VMID (default 920) picks the VM,
+JELLYMC_JUMP=user@host is the Proxmox host that runs it, and screenshots go to JELLYMC_SHOTS.
+TXT
+    exit 2
+}
+host() { echo "${JELLYMC_JUMP:?set JELLYMC_JUMP=user@host, the Proxmox host running the VM}"; }
+step=${1:-}
+[ -n "$step" ] || usage
 shift
 case "$step" in
     # A key first: the VM blanks its display when idle, and shift changes nothing.
     shot) mkdir -p "$SHOTS"; "$DM/desktop/vmctl" keys "$VMID" shift >/dev/null; sleep 1; "$DM/desktop/vmctl" shot "$VMID" "$SHOTS/${1:?name}.png" >/dev/null; echo "$SHOTS/$1.png" ;;
-    click) ssh root@100.105.58.62 python3 /root/distro-matrix-desktop/click.py "$VMID" "${1:?x}" "${2:?y}" 1280 800 ;;
+    click) ssh "$(host)" python3 /root/distro-matrix-desktop/click.py "$VMID" "${1:?x}" "${2:?y}" 1280 800 ;;
     # click.py's absolute QMP event without its button press; it stays distro-matrix's.
-    move) ssh root@100.105.58.62 python3 - "$VMID" "${1:?x}" "${2:?y}" <<'PY'
+    move) ssh "$(host)" python3 - "$VMID" "${1:?x}" "${2:?y}" <<'PY'
 import json, socket, sys
 vmid, x, y = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 s = socket.socket(socket.AF_UNIX); s.connect(f"/var/run/qemu-server/{vmid}.qmp"); f = s.makefile("rw"); f.readline()
@@ -33,7 +32,7 @@ cmd("input-send-event", events=[{"type": "abs", "data": {"axis": "x", "value": i
                                 {"type": "abs", "data": {"axis": "y", "value": int(y * 0x7FFF / 799)}}])
 PY
         ;;
-    rclick) ssh root@100.105.58.62 python3 - "$VMID" "${1:?x}" "${2:?y}" <<'PY'
+    rclick) ssh "$(host)" python3 - "$VMID" "${1:?x}" "${2:?y}" <<'PY'
 import json, socket, sys, time
 vmid, x, y = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 s = socket.socket(socket.AF_UNIX); s.connect(f"/var/run/qemu-server/{vmid}.qmp"); f = s.makefile("rw"); f.readline()
@@ -49,7 +48,7 @@ time.sleep(0.08)
 cmd("input-send-event", events=[{"type": "btn", "data": {"down": False, "button": "right"}}])
 PY
         ;;
-    wheel) ssh root@100.105.58.62 python3 - "$VMID" "${1:?x}" "${2:?y}" "${3:?notches}" <<'PY'
+    wheel) ssh "$(host)" python3 - "$VMID" "${1:?x}" "${2:?y}" "${3:?notches}" <<'PY'
 import json, socket, sys, time
 vmid, x, y, n = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
 s = socket.socket(socket.AF_UNIX); s.connect(f"/var/run/qemu-server/{vmid}.qmp"); f = s.makefile("rw"); f.readline()
@@ -68,5 +67,5 @@ PY
         ;;
     keys) "$DM/desktop/vmctl" keys "$VMID" "$@" >/dev/null ;;
     type) "$DM/desktop/vmctl" type "$VMID" "$*" >/dev/null ;;
-    *) echo "unknown step $step" >&2; exit 2 ;;
+    *) usage ;;
 esac

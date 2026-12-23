@@ -27,23 +27,24 @@ sequenceDiagram
 
 ## Engine interface
 
-```swift
-@MainActor
-protocol PlayerEngine: AnyObject {
-    var capabilities: EngineCapabilities { get }   // what goes into the DeviceProfile
-    func open(_ source: PlaybackSource, at start: Double)
-    func play()
-    func pause()
-    func seek(to seconds: Double)
-    func setRate(_ rate: Double)
-    func selectAudio(_ index: Int?)
-    func selectSubtitle(_ index: Int?)
-    var onEvent: ((PlayerEvent) -> Void)? { get set } // position, paused, buffering, tracks, ended, error
+```rust
+pub trait PlayerEngine: Send + Sync {
+    fn kind(&self) -> PlayerKind; // AVPlayer or mpv: which device profile the server gets
+    fn load(&self, plan: &PlaybackPlan);
+    fn play(&self);
+    fn pause(&self);
+    fn seek(&self, seconds: f64);
+    fn set_rate(&self, rate: f64);
+    fn select_audio(&self, stream_index: i64, plan: &PlaybackPlan) -> bool;
+    fn select_subtitle(&self, stream_index: Option<i64>, plan: &PlaybackPlan) -> bool;
+    fn stop(&self);
 }
 ```
 
-- **`AVPlayerEngine` (iOS):** `AVPlayer` in an `AVPlayerViewController`. PiP, AirPlay and Now Playing come from AVKit.
-- **`MpvEngine` (Linux):** libmpv, rendered into a `GtkGLArea`. Later, an **HDR window mode** where mpv opens its own Wayland window with `vo=gpu-next` and `target-colorspace-hint=yes`, for real HDR on Plasma.
+The engine reports position, pause, buffering, the end and failures back as `PlayerEvent`s; `select_audio` and `select_subtitle` answer false when the engine cannot switch inside the file, and the session asks the server for a new stream instead.
+
+- **`AVPlayerEngine` (iOS):** `AVPlayer` in an `AVPlayerViewController`, reached through the `PlayerBridge` callback. PiP, AirPlay and Now Playing come from AVKit.
+- **`Mpv` (Linux, `jellymc-mpv`):** libmpv, rendered into a `GtkGLArea`. Later, an **HDR window mode** where mpv opens its own Wayland window with `vo=gpu-next` and `target-colorspace-hint=yes`, for real HDR on Plasma.
 
 ## How each platform plays an item
 
@@ -72,7 +73,7 @@ An mpv engine for iOS (MPVKit) is a later milestone, for direct play of MKV with
 - **CodecProfiles** carry conditions on `VideoBitDepth`, `VideoRangeType`, `Width`/`Height` and `AudioChannels`.
 - **mpv declares every HDR range type**, because it tone-maps for free. That keeps the server from spending GPU on server-side tone-mapping.
 - **Settings feed into the profile:** max resolution, max bitrate (separately for LAN, remote and cellular), force transcode, and "keep ASS styling".
-- **The profile builders are pure Swift in Core**, with tests that run on Linux.
+- **The profile builders are in the Rust core** (`profiles`), with tests that run on Linux.
 
 ## Source and URLs
 
